@@ -13,10 +13,8 @@ let adminToken: string;
 beforeAll(async () => {
   process.env.NODE_ENV = 'test';
   process.env.CLIENT_ORIGIN = 'https://kitabloom.vercel.app';
-  process.env.JWT_ACCESS_SECRET = 'test-access-secret-1234567890';
-  process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-1234567890';
-  process.env.R2_SECRET_ACCESS_KEY = 'super-secret-r2-key-never-expose';
-  process.env.R2_ACCESS_KEY_ID = 'r2-access-key-never-expose';
+  process.env.JWT_ACCESS_SECRET = 'super-secret-jwt-access-never-expose';
+  process.env.JWT_REFRESH_SECRET = 'super-secret-jwt-refresh-never-expose';
 
   mongoServer = await MongoMemoryServer.create();
   await connectDB(mongoServer.getUri());
@@ -69,7 +67,7 @@ describe('Phase 6 — Security Hardening, Headers, CORS & Validation', () => {
     expect(disallowed.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it('never leaks passwordHash, refreshTokenHash, or R2 secrets in JSON responses', async () => {
+  it('never leaks passwordHash, refreshTokenHash, or JWT secrets in JSON responses', async () => {
     const meRes = await request(app)
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${adminToken}`);
@@ -83,8 +81,8 @@ describe('Phase 6 — Security Hardening, Headers, CORS & Validation', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(statsRes.status).toBe(200);
     const statsJson = JSON.stringify(statsRes.body);
-    expect(statsJson).not.toContain('super-secret-r2-key-never-expose');
-    expect(statsJson).not.toContain('r2-access-key-never-expose');
+    expect(statsJson).not.toContain('super-secret-jwt-access-never-expose');
+    expect(statsJson).not.toContain('super-secret-jwt-refresh-never-expose');
   });
 
   it('rejects malformed payloads with Zod 400 validation errors', async () => {

@@ -9,7 +9,7 @@ export interface ExtractedBookMetadata {
   title?: string;
   author?: string;
   description?: string;
-  language?: 'en' | 'ur' | 'other';
+  language?: 'en';
   pageCount?: number;
   coverFile?: File;
   coverPreviewUrl?: string;
@@ -95,13 +95,7 @@ async function extractEpubMetadata(file: File): Promise<ExtractedBookMetadata> {
         : undefined;
 
     const rawLang = (metadata?.language || '').toLowerCase();
-    const language: 'en' | 'ur' | 'other' | undefined = rawLang.startsWith('ur')
-      ? 'ur'
-      : rawLang.startsWith('en')
-        ? 'en'
-        : rawLang
-          ? 'other'
-          : undefined;
+    const language: 'en' | undefined = rawLang.startsWith('en') || !rawLang ? 'en' : undefined;
 
     let coverFile: File | undefined;
     let coverPreviewUrl: string | undefined;

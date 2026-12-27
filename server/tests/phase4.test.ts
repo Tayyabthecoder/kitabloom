@@ -9,7 +9,6 @@ import { Annotation } from '../src/models/Annotation';
 import { Book } from '../src/models/Book';
 import { User } from '../src/models/User';
 import { UserLibraryEntry } from '../src/models/UserLibraryEntry';
-import * as r2Service from '../src/services/r2Service';
 
 let mongoServer: MongoMemoryServer;
 let userToken: string;
@@ -54,15 +53,15 @@ beforeEach(async () => {
   userToken = loginRes.body.data.accessToken as string;
 
   const book = await Book.create({
-    title: 'دیوانِ غالب',
-    slug: 'diwan-e-ghalib-test',
-    author: 'Mirza Ghalib',
-    language: 'ur',
-    textDirection: 'rtl',
+    title: 'Pride and Prejudice',
+    slug: 'pride-and-prejudice-test',
+    author: 'Jane Austen',
+    language: 'en',
+    textDirection: 'ltr',
     format: 'epub',
-    sourceType: 'r2_upload',
+    sourceType: 'direct_url',
     storage: {
-      fileKey: 'books/2026/12/diwan.epub',
+      fileUrl: 'https://example.com/books/pride-and-prejudice.epub',
     },
     pageCount: 200,
     status: 'published',
@@ -72,16 +71,13 @@ beforeEach(async () => {
 
 describe('Phase 4 API — Reader Sessions, Library Shelves, Progress & Annotations', () => {
   it('returns public preview-session (maxPreviewPages: 2) and requires auth for read-session', async () => {
-    vi.spyOn(r2Service, 'isR2Configured').mockReturnValue(true);
-    vi.spyOn(r2Service, 'createPresignedReadUrl').mockResolvedValue(
-      'https://r2.example.com/signed-read-url',
-    );
-
     const previewRes = await request(app).get(`/api/v1/books/${bookId}/preview-session`);
     expect(previewRes.status).toBe(200);
     expect(previewRes.body.data.isPreview).toBe(true);
     expect(previewRes.body.data.maxPreviewPages).toBe(2);
-    expect(previewRes.body.data.streamUrl).toBe('https://r2.example.com/signed-read-url');
+    expect(previewRes.body.data.streamUrl).toBe(
+      'https://example.com/books/pride-and-prejudice.epub',
+    );
 
     const unauthRead = await request(app).get(`/api/v1/books/${bookId}/read-session`);
     expect(unauthRead.status).toBe(401);
@@ -91,7 +87,9 @@ describe('Phase 4 API — Reader Sessions, Library Shelves, Progress & Annotatio
       .set('Authorization', `Bearer ${userToken}`);
     expect(readRes.status).toBe(200);
     expect(readRes.body.data.isPreview).toBe(false);
-    expect(readRes.body.data.streamUrl).toBe('https://r2.example.com/signed-read-url');
+    expect(readRes.body.data.streamUrl).toBe(
+      'https://example.com/books/pride-and-prejudice.epub',
+    );
     expect(readRes.body.data.annotations).toEqual([]);
 
     const updatedBook = await Book.findById(bookId).lean();
@@ -157,8 +155,8 @@ describe('Phase 4 API — Reader Sessions, Library Shelves, Progress & Annotatio
         bookId,
         type: 'highlight',
         location: { epubCfiRange: 'epubcfi(/6/4!/4/2,/1:0,/1:24)' },
-        selectedText: 'ہزاروں خواہشیں ایسی کہ ہر خواہش پہ دم نکلے',
-        noteText: 'Famous couplet',
+        selectedText: 'It is a truth universally acknowledged.',
+        noteText: 'Famous opening line',
         color: 'yellow',
       });
     expect(createHighlight.status).toBe(201);

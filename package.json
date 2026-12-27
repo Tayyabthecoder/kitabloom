@@ -2,7 +2,7 @@
   "name": "kitabloom",
   "version": "1.0.0",
   "private": true,
-  "description": "Kitabloom — Free Multi-Language E-Library (MERN + Cloudflare R2 + Vercel)",
+  "description": "Kitabloom — Free English E-Library (MERN + Vercel)",
   "workspaces": [
     "client",
     "server"

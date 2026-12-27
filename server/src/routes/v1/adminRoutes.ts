@@ -14,8 +14,6 @@ import {
   importSearchQuerySchema,
   listReports,
   listReportsQuerySchema,
-  presignUpload,
-  presignUploadSchema,
   searchPublicDomain,
   updateBook,
   updateBookSchema,
@@ -30,7 +28,6 @@ const router = Router();
 router.use(requireAuth, requireAdmin);
 
 router.get('/stats', getAdminStats);
-router.post('/uploads/presign', validateZod({ body: presignUploadSchema }), presignUpload);
 
 router.get('/books', validateZod({ query: adminListBooksQuerySchema }), adminListBooks);
 router.get(

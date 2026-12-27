@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import { Annotation } from '../models/Annotation';
 import { Book, IBook } from '../models/Book';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
-import { createPresignedReadUrl, isR2Configured } from '../services/r2Service';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -19,9 +18,9 @@ async function findPublishedBook(idOrSlug: string): Promise<IBook> {
   return book;
 }
 
-async function resolveBookStreamUrl(book: IBook): Promise<string | null> {
-  if (book.storage?.fileKey && isR2Configured()) {
-    return createPresignedReadUrl(book.storage.fileKey, 900);
+function resolveBookStreamUrl(book: IBook): string | null {
+  if (book.storage?.fileUrl) {
+    return book.storage.fileUrl;
   }
   if (book.externalSource?.externalFileUrl) {
     return book.externalSource.externalFileUrl;
@@ -36,7 +35,7 @@ export async function getPreviewSession(
 ): Promise<void> {
   try {
     const book = await findPublishedBook(req.params.id);
-    const streamUrl = await resolveBookStreamUrl(book);
+    const streamUrl = resolveBookStreamUrl(book);
 
     sendSuccess(res, {
       book: book.toObject(),
@@ -59,8 +58,8 @@ export async function getReadSession(
     const book = await findPublishedBook(req.params.id);
     const userId = req.user!.id;
 
-    const [streamUrl, libraryEntry, annotations] = await Promise.all([
-      resolveBookStreamUrl(book),
+    const streamUrl = resolveBookStreamUrl(book);
+    const [libraryEntry, annotations] = await Promise.all([
       UserLibraryEntry.findOne({ userId, bookId: book._id }).lean(),
       Annotation.find({ userId, bookId: book._id }).sort({ createdAt: -1 }).lean(),
     ]);

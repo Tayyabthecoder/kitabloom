@@ -10,25 +10,8 @@ import { Review } from '../models/Review';
 import { User } from '../models/User';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
 import { searchPublicDomainCatalog } from '../services/publicDomainService';
-import {
-  buildPublicCoverUrl,
-  buildR2ObjectKey,
-  createPresignedUpload,
-  deleteR2Objects,
-  isR2Configured,
-  uploadBufferToR2,
-} from '../services/r2Service';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
-
-const MAX_SERVERLESS_MIRROR_BYTES = 4 * 1024 * 1024; // Keep well under Vercel 4.5 MB function limit
-
-export const presignUploadSchema = z.object({
-  kind: z.enum(['pdf', 'epub', 'cover']),
-  fileName: z.string().trim().min(1).max(200),
-  contentType: z.string().trim().min(1).max(120),
-  fileSizeBytes: z.number().int().positive(),
-});
 
 export const checkDuplicateQuerySchema = z.object({
   title: z.string().trim().min(1).max(250),
@@ -49,14 +32,14 @@ export const createBookSchema = z.object({
   title: z.string().trim().min(1).max(250),
   author: z.string().trim().min(1).max(150),
   description: z.string().trim().max(5000).default(''),
-  language: z.enum(['en', 'ur', 'other']),
-  textDirection: z.enum(['ltr', 'rtl']).optional(),
+  language: z.enum(['en']).default('en'),
+  textDirection: z.enum(['ltr']).default('ltr'),
   format: z.enum(['pdf', 'epub']),
   categories: z.array(z.string().trim().toLowerCase()).default([]),
   tags: z.array(z.string().trim().toLowerCase()).default([]),
   isKidsSafe: z.boolean().default(false),
   ageGroup: z.enum(['all', '3-5', '6-8', '9-12', 'teen', 'adult']).default('all'),
-  sourceType: z.enum(['r2_upload', 'public_domain']).default('r2_upload'),
+  sourceType: z.enum(['direct_url', 'public_domain']).default('direct_url'),
   externalSource: z
     .object({
       provider: z.enum(['gutendex', 'openlibrary']).nullable().default(null),
@@ -66,8 +49,7 @@ export const createBookSchema = z.object({
     .optional(),
   storage: z
     .object({
-      fileKey: z.string().optional(),
-      coverKey: z.string().optional(),
+      fileUrl: z.string().url().optional(),
       coverUrl: z.string().url().optional(),
       fileSizeBytes: z.number().int().nonnegative().optional(),
     })
@@ -89,8 +71,8 @@ export const importCommitSchema = z.object({
   title: z.string().trim().min(1).max(250),
   author: z.string().trim().min(1).max(150),
   description: z.string().trim().max(5000).default(''),
-  language: z.enum(['en', 'ur', 'other']).default('en'),
-  textDirection: z.enum(['ltr', 'rtl']).optional(),
+  language: z.enum(['en']).default('en'),
+  textDirection: z.enum(['ltr']).default('ltr'),
   format: z.enum(['pdf', 'epub']).default('epub'),
   categories: z.array(z.string().trim().toLowerCase()).default(['classics']),
   tags: z.array(z.string().trim().toLowerCase()).default(['public-domain']),
@@ -98,7 +80,6 @@ export const importCommitSchema = z.object({
   ageGroup: z.enum(['all', '3-5', '6-8', '9-12', 'teen', 'adult']).default('all'),
   coverUrl: z.string().url().optional(),
   externalFileUrl: z.string().url().optional(),
-  mirrorToR2: z.boolean().default(false),
   status: z.enum(['draft', 'published']).default('published'),
 });
 
@@ -133,23 +114,21 @@ export async function getAdminStats(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const [totalBooks, publishedBooks, totalUsers, openReports, storageAgg] = await Promise.all([
-      Book.countDocuments(),
-      Book.countDocuments({ status: 'published' }),
-      User.countDocuments(),
-      BookReport.countDocuments({ status: 'open' }),
-      Book.aggregate<{ totalBytes: number }>([
-        { $group: { _id: null, totalBytes: { $sum: { $ifNull: ['$storage.fileSizeBytes', 0] } } } },
-      ]),
-    ]);
+    const [totalBooks, publishedBooks, publicDomainBooks, totalUsers, openReports] =
+      await Promise.all([
+        Book.countDocuments(),
+        Book.countDocuments({ status: 'published' }),
+        Book.countDocuments({ sourceType: 'public_domain' }),
+        User.countDocuments(),
+        BookReport.countDocuments({ status: 'open' }),
+      ]);
 
     sendSuccess(res, {
       totalBooks,
       publishedBooks,
+      publicDomainBooks,
       totalUsers,
       openReports,
-      totalStorageBytes: storageAgg[0]?.totalBytes ?? 0,
-      r2Configured: isR2Configured(),
     });
   } catch (err) {
     next(err);
@@ -210,20 +189,6 @@ export async function adminGetBook(
   }
 }
 
-export async function presignUpload(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const body = req.body as z.infer<typeof presignUploadSchema>;
-    const result = await createPresignedUpload(body);
-    sendSuccess(res, result, 'Presigned upload URL generated');
-  } catch (err) {
-    next(err);
-  }
-}
-
 export async function checkDuplicateBook(
   req: Request,
   res: Response,
@@ -275,18 +240,13 @@ export async function createBook(req: Request, res: Response, next: NextFunction
     const body = req.body as z.infer<typeof createBookSchema>;
     const slug = await generateUniqueSlug(body.title);
 
-    const textDirection = body.textDirection ?? (body.language === 'ur' ? 'rtl' : 'ltr');
-    const coverUrl =
-      body.storage?.coverUrl ||
-      (body.storage?.coverKey ? buildPublicCoverUrl(body.storage.coverKey) : undefined);
-
     const book = await Book.create({
       ...body,
       slug,
-      textDirection,
+      language: 'en',
+      textDirection: 'ltr',
       storage: {
         ...body.storage,
-        ...(coverUrl ? { coverUrl } : {}),
       },
       uploadedBy: req.user!.id,
     });
@@ -313,12 +273,7 @@ export async function updateBook(req: Request, res: Response, next: NextFunction
     if (updates.title !== undefined) book.title = updates.title;
     if (updates.author !== undefined) book.author = updates.author;
     if (updates.description !== undefined) book.description = updates.description;
-    if (updates.language !== undefined) {
-      book.language = updates.language;
-      if (updates.textDirection === undefined) {
-        book.textDirection = updates.language === 'ur' ? 'rtl' : 'ltr';
-      }
-    }
+    if (updates.language !== undefined) book.language = updates.language;
     if (updates.textDirection !== undefined) book.textDirection = updates.textDirection;
     if (updates.format !== undefined) book.format = updates.format;
     if (updates.categories !== undefined) book.categories = updates.categories;
@@ -329,13 +284,9 @@ export async function updateBook(req: Request, res: Response, next: NextFunction
     if (updates.status !== undefined) book.status = updates.status;
 
     if (updates.storage) {
-      const nextCoverUrl =
-        updates.storage.coverUrl ||
-        (updates.storage.coverKey ? buildPublicCoverUrl(updates.storage.coverKey) : book.storage.coverUrl);
       book.storage = {
         ...book.storage,
         ...updates.storage,
-        ...(nextCoverUrl ? { coverUrl: nextCoverUrl } : {}),
       };
     }
 
@@ -358,8 +309,6 @@ export async function deleteBook(req: Request, res: Response, next: NextFunction
       throw new AppError(404, 'Book not found');
     }
 
-    await deleteR2Objects([book.storage?.fileKey, book.storage?.coverKey]);
-
     await Promise.all([
       book.deleteOne(),
       UserLibraryEntry.deleteMany({ bookId: book._id }),
@@ -368,7 +317,7 @@ export async function deleteBook(req: Request, res: Response, next: NextFunction
       BookReport.deleteMany({ bookId: book._id }),
     ]);
 
-    sendSuccess(res, null, 'Book and associated storage objects deleted');
+    sendSuccess(res, null, 'Book and associated records deleted');
   } catch (err) {
     next(err);
   }
@@ -385,49 +334,6 @@ export async function searchPublicDomain(
     sendSuccess(res, items);
   } catch (err) {
     next(err);
-  }
-}
-
-async function tryMirrorRemoteAsset(
-  url: string,
-  kind: 'pdf' | 'epub' | 'cover',
-  title: string,
-): Promise<{ objectKey: string; bytes: number; publicUrl?: string } | null> {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    if (!res.ok) return null;
-
-    const contentLength = Number(res.headers.get('content-length') || 0);
-    if (contentLength > MAX_SERVERLESS_MIRROR_BYTES) {
-      return null;
-    }
-
-    const arrayBuffer = await res.arrayBuffer();
-    if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > MAX_SERVERLESS_MIRROR_BYTES) {
-      return null;
-    }
-
-    const contentType =
-      kind === 'cover'
-        ? res.headers.get('content-type')?.split(';')[0] || 'image/jpeg'
-        : kind === 'epub'
-          ? 'application/epub+zip'
-          : 'application/pdf';
-
-    const objectKey = buildR2ObjectKey(kind, title, contentType);
-    await uploadBufferToR2({
-      objectKey,
-      body: Buffer.from(arrayBuffer),
-      contentType,
-    });
-
-    return {
-      objectKey,
-      bytes: arrayBuffer.byteLength,
-      ...(kind === 'cover' ? { publicUrl: buildPublicCoverUrl(objectKey) } : {}),
-    };
-  } catch {
-    return null;
   }
 }
 
@@ -450,44 +356,15 @@ export async function commitPublicDomainImport(
       throw new AppError(409, `This book is already imported ("${existing.title}")`);
     }
 
-    let fileKey: string | undefined;
-    let coverKey: string | undefined;
-    let coverUrl = body.coverUrl;
-    let fileSizeBytes: number | undefined;
-    let mirrored = false;
-
-    if (body.mirrorToR2 && isR2Configured()) {
-      if (body.externalFileUrl) {
-        const mirroredFile = await tryMirrorRemoteAsset(
-          body.externalFileUrl,
-          body.format,
-          body.title,
-        );
-        if (mirroredFile) {
-          fileKey = mirroredFile.objectKey;
-          fileSizeBytes = mirroredFile.bytes;
-          mirrored = true;
-        }
-      }
-      if (body.coverUrl) {
-        const mirroredCover = await tryMirrorRemoteAsset(body.coverUrl, 'cover', body.title);
-        if (mirroredCover) {
-          coverKey = mirroredCover.objectKey;
-          if (mirroredCover.publicUrl) coverUrl = mirroredCover.publicUrl;
-        }
-      }
-    }
-
     const slug = await generateUniqueSlug(body.title);
-    const textDirection = body.textDirection ?? (body.language === 'ur' ? 'rtl' : 'ltr');
 
     const book = await Book.create({
       title: body.title,
       slug,
       author: body.author,
       description: body.description,
-      language: body.language,
-      textDirection,
+      language: 'en',
+      textDirection: 'ltr',
       format: body.format,
       categories: body.categories,
       tags: body.tags,
@@ -500,23 +377,13 @@ export async function commitPublicDomainImport(
         externalFileUrl: body.externalFileUrl,
       },
       storage: {
-        ...(fileKey ? { fileKey } : {}),
-        ...(coverKey ? { coverKey } : {}),
-        ...(coverUrl ? { coverUrl } : {}),
-        ...(fileSizeBytes ? { fileSizeBytes } : {}),
+        ...(body.coverUrl ? { coverUrl: body.coverUrl } : {}),
       },
       status: body.status,
       uploadedBy: req.user!.id,
     });
 
-    sendSuccess(
-      res,
-      { book, mirrored },
-      mirrored
-        ? 'Public domain book imported and mirrored to Cloudflare R2'
-        : 'Public domain book imported to catalog',
-      201,
-    );
+    sendSuccess(res, { book }, 'Public domain book imported to catalog', 201);
   } catch (err) {
     next(err);
   }

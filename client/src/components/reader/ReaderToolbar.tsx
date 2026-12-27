@@ -293,11 +293,10 @@ export function ReaderToolbar({
 
                     <div className="mt-3">
                       <p className="text-xs font-semibold text-umber">Font Family</p>
-                      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                         {[
                           { id: 'serif' as const, label: 'Serif' },
                           { id: 'sans' as const, label: 'Sans' },
-                          { id: 'nastaliq' as const, label: 'Nastaliq' },
                         ].map((ff) => (
                           <button
                             key={ff.id}

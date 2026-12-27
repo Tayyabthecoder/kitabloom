@@ -41,7 +41,7 @@ export const updatePreferencesSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   readerTheme: z.enum(['light', 'sepia', 'dark']).optional(),
   fontSize: z.number().min(14).max(28).optional(),
-  fontFamily: z.enum(['serif', 'sans', 'nastaliq']).optional(),
+  fontFamily: z.enum(['serif', 'sans']).optional(),
   lineHeight: z.number().min(1.4).max(2.4).optional(),
 });
 

@@ -99,7 +99,6 @@ export function BookDetailPage() {
     );
   }
 
-  const isRtl = book.language === 'ur' || book.textDirection === 'rtl';
   const isTtsReady = book.tags?.includes('tts-ready') || book.format === 'epub';
 
   const handleSelectShelf = async (shelfLabel: string, shelfValue: string) => {
@@ -244,7 +243,7 @@ export function BookDetailPage() {
             </span>
             <span className="inline-flex items-center gap-1 rounded-md bg-subtle px-2.5 py-1 text-xs font-medium text-umber">
               <Globe className="h-3.5 w-3.5" />
-              {book.language === 'ur' ? 'Urdu (RTL)' : book.language === 'en' ? 'English' : 'Other'}
+              English
             </span>
             {book.isKidsSafe && (
               <span className="rounded-md bg-amber/15 px-2.5 py-1 text-xs font-semibold text-amber">
@@ -259,14 +258,8 @@ export function BookDetailPage() {
             )}
           </div>
 
-          <div className="mt-4" dir={isRtl ? 'rtl' : 'ltr'} lang={isRtl ? 'ur' : undefined}>
-            <h1
-              className={`font-semibold text-ink ${
-                isRtl
-                  ? 'font-urdu text-3xl leading-[2.1] sm:text-4xl'
-                  : 'font-display text-3xl leading-tight sm:text-4xl'
-              }`}
-            >
+          <div className="mt-4">
+            <h1 className="font-display text-3xl font-semibold leading-tight text-ink sm:text-4xl">
               {book.title}
             </h1>
             <p className="mt-2 text-base font-medium text-umber">by {book.author}</p>
@@ -289,20 +282,11 @@ export function BookDetailPage() {
           </div>
 
           {/* Synopsis */}
-          <div className="mt-6" dir={isRtl ? 'rtl' : 'ltr'} lang={isRtl ? 'ur' : undefined}>
-            <h2
-              className="text-xs font-semibold uppercase tracking-wider text-umber"
-              dir="ltr"
-            >
+          <div className="mt-6">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-umber">
               Synopsis
             </h2>
-            <p
-              className={`mt-2.5 text-ink/90 ${
-                isRtl
-                  ? 'font-urdu text-lg leading-[2.2]'
-                  : 'font-serif text-base leading-relaxed'
-              }`}
-            >
+            <p className="mt-2.5 font-serif text-base leading-relaxed text-ink/90">
               {book.description || 'No synopsis has been provided for this book yet.'}
             </p>
           </div>

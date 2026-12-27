@@ -5,7 +5,7 @@ import {
   DownloadCloud,
   Edit3,
   Flag,
-  HardDrive,
+  Globe,
   Plus,
   Search,
   Trash2,
@@ -20,10 +20,9 @@ import type { ApiEnvelope, Book, PaginationMeta } from '@/types';
 interface AdminStats {
   totalBooks: number;
   publishedBooks: number;
+  publicDomainBooks: number;
   totalUsers: number;
   openReports: number;
-  totalStorageBytes: number;
-  r2Configured: boolean;
 }
 
 interface AdminReport {
@@ -44,13 +43,6 @@ interface AdminReport {
     name: string;
     email: string;
   };
-}
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return '0 MB';
-  const mb = bytes / (1024 * 1024);
-  if (mb < 1024) return `${mb.toFixed(1)} MB`;
-  return `${(mb / 1024).toFixed(2)} GB`;
 }
 
 function AdminDashboardContent() {
@@ -150,7 +142,7 @@ function AdminDashboardContent() {
   };
 
   const handleDeleteBook = async (book: Book) => {
-    if (!window.confirm(`Delete "${book.title}" and remove its R2 files permanently?`)) return;
+    if (!window.confirm(`Delete "${book.title}" permanently?`)) return;
     try {
       await apiClient.delete(`/admin/books/${book._id}`);
       setBanner(`Deleted "${book.title}".`);
@@ -198,7 +190,7 @@ function AdminDashboardContent() {
             className="inline-flex items-center gap-2 rounded-xl bg-terracotta px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-95"
           >
             <Plus className="h-4 w-4" />
-            Upload Book
+            Add Book
           </Link>
         </div>
       </div>
@@ -226,14 +218,14 @@ function AdminDashboardContent() {
 
           <div className="rounded-2xl border border-border bg-surface p-5">
             <div className="flex items-center justify-between text-umber">
-              <span className="text-xs font-semibold uppercase">R2 Storage</span>
-              <HardDrive className="h-4 w-4 text-terracotta" />
+              <span className="text-xs font-semibold uppercase">Public Domain</span>
+              <Globe className="h-4 w-4 text-terracotta" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-ink">
-              {formatBytes(stats.totalStorageBytes)}
+              {stats.publicDomainBooks}
             </p>
             <p className="mt-0.5 text-xs text-umber">
-              {stats.r2Configured ? 'R2 Connected ✓' : 'R2 Env Not Configured'}
+              {stats.totalBooks - stats.publicDomainBooks} curated URLs
             </p>
           </div>
 
@@ -353,7 +345,7 @@ function AdminDashboardContent() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
                           <span className="rounded bg-subtle px-2 py-0.5 text-[11px] font-semibold uppercase text-ink">
-                            {book.language} ({book.textDirection})
+                            EN
                           </span>
                           <span className="rounded bg-subtle px-2 py-0.5 text-[11px] font-semibold uppercase text-umber">
                             {book.format}
@@ -366,7 +358,7 @@ function AdminDashboardContent() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-umber">
-                        {book.sourceType === 'public_domain' ? 'Public Domain' : 'R2 Upload'}
+                        {book.sourceType === 'public_domain' ? 'Public Domain' : 'Curated URL'}
                       </td>
                       <td className="px-4 py-3">
                         <button

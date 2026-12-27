@@ -1,7 +1,7 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export type ReaderTheme = 'light' | 'sepia' | 'dark';
-export type ReaderFontFamily = 'serif' | 'sans' | 'nastaliq';
+export type ReaderFontFamily = 'serif' | 'sans';
 export type UserRole = 'user' | 'admin';
 export type AuthProvider = 'local' | 'google';
 
@@ -75,7 +75,7 @@ const userSchema = new Schema<IUser>(
       },
       fontFamily: {
         type: String,
-        enum: ['serif', 'sans', 'nastaliq'],
+        enum: ['serif', 'sans'],
         default: 'serif',
       },
       lineHeight: {

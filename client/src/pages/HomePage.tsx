@@ -10,8 +10,7 @@ import type { ApiEnvelope, Book, BookShelves, UserLibraryEntry } from '@/types';
 
 const QUICK_CHIPS = [
   { label: 'Fiction', to: '/browse?category=fiction' },
-  { label: 'Urdu Literature', to: '/browse?language=ur' },
-  { label: 'Textbooks & Notes', to: '/browse?category=textbooks' },
+  { label: 'Classics', to: '/browse?category=classics' },
   { label: 'Self-Help', to: '/browse?category=self-help' },
   { label: 'Kids Stories', to: '/browse?isKidsSafe=true' },
 ];
@@ -22,7 +21,6 @@ interface ShelfSectionProps {
   viewAllTo: string;
   books: Book[];
   kidsAccent?: boolean;
-  rtlTitle?: boolean;
 }
 
 function ShelfSection({
@@ -31,7 +29,6 @@ function ShelfSection({
   viewAllTo,
   books,
   kidsAccent = false,
-  rtlTitle = false,
 }: ShelfSectionProps) {
   if (books.length === 0) return null;
 
@@ -39,11 +36,7 @@ function ShelfSection({
     <section className="py-8">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
-          <h2
-            className={`font-display text-2xl font-semibold text-ink ${
-              rtlTitle ? 'tracking-tight' : ''
-            }`}
-          >
+          <h2 className="font-display text-2xl font-semibold text-ink">
             {title}
           </h2>
           <p className="mt-1 text-sm text-umber">{subtitle}</p>
@@ -128,16 +121,16 @@ export function HomePage() {
         <div className="relative max-w-3xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1 text-xs font-semibold text-terracotta">
             <Sparkles className="h-3.5 w-3.5" />
-            Free Multi-Language E-Library
+            Free English E-Library
           </span>
 
           <h1 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
-            Free books for curious minds — in English, Urdu, and beyond.
+            Free English books for curious minds.
           </h1>
 
           <p className="mt-4 max-w-2xl font-serif text-base leading-relaxed text-umber sm:text-lg">
-            Discover timeless literature, authentic Urdu Nastaliq classics, student textbooks,
-            and safe kids stories. Read comfortably in Paper, Sepia, or Night mode.
+            Discover timeless fiction, literary classics, self-help, and safe kids stories. Read
+            comfortably in Paper, Sepia, or Night mode.
           </p>
 
           {/* Hero Search */}
@@ -148,7 +141,7 @@ export function HomePage() {
                 type="search"
                 value={heroQuery}
                 onChange={(e) => setHeroQuery(e.target.value)}
-                placeholder="Search by title, author, subject, or Urdu..."
+                placeholder="Search by title, author, or topic..."
                 className="w-full rounded-2xl border border-border bg-paper py-3.5 pl-11 pr-4 text-sm text-ink placeholder:text-umber/70 focus:border-terracotta focus:outline-none"
               />
             </div>
@@ -257,7 +250,7 @@ export function HomePage() {
               </h2>
               <p className="text-xs text-umber">
                 Create a free account to read unlimited books, save highlights, and download for
-                offline study.
+                offline reading.
               </p>
             </div>
           </div>
@@ -303,18 +296,10 @@ export function HomePage() {
               />
 
               <ShelfSection
-                title="Urdu Adab & Classics"
-                subtitle="Authentic Right-to-Left reading with Noto Nastaliq Urdu typography"
-                viewAllTo="/browse?language=ur"
-                books={shelves.urduClassics}
-                rtlTitle
-              />
-
-              <ShelfSection
-                title="Student Study Hub"
-                subtitle="Textbooks, FSc/University notes, and quick study guides"
-                viewAllTo="/browse?category=textbooks"
-                books={shelves.studyHub}
+                title="Recently Added"
+                subtitle="Fresh English titles added to the Kitabloom catalog"
+                viewAllTo="/browse?sort=newest"
+                books={shelves.recentlyAdded}
               />
             </>
           )}

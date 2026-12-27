@@ -9,7 +9,6 @@ import { Book } from '../src/models/Book';
 import { BookReport } from '../src/models/BookReport';
 import { User } from '../src/models/User';
 import * as publicDomainService from '../src/services/publicDomainService';
-import * as r2Service from '../src/services/r2Service';
 
 let mongoServer: MongoMemoryServer;
 let adminToken: string;
@@ -62,7 +61,7 @@ beforeEach(async () => {
   readerToken = readerLogin.body.data.accessToken as string;
 });
 
-describe('Phase 3 API — R2 Presign, Admin Book CRUD, Duplicate Check, Import & Moderation', () => {
+describe('Phase 3 API — Admin Book CRUD, Duplicate Check, Import & Moderation', () => {
   it('enforces admin-only RBAC on /api/v1/admin/* routes', async () => {
     const unauth = await request(app).get('/api/v1/admin/stats');
     expect(unauth.status).toBe(401);
@@ -79,51 +78,56 @@ describe('Phase 3 API — R2 Presign, Admin Book CRUD, Duplicate Check, Import &
     expect(allowed.body.success).toBe(true);
   });
 
-  it('generates presigned upload URL, detects duplicates, creates, updates, and deletes book with R2 cleanup', async () => {
-    const presignSpy = vi.spyOn(r2Service, 'createPresignedUpload').mockResolvedValue({
-      uploadUrl: 'https://example.r2.cloudflarestorage.com/presigned-put',
-      objectKey: 'books/2026/12/urdu-poetry-abc123.pdf',
-    });
-    const deleteSpy = vi.spyOn(r2Service, 'deleteR2Objects').mockResolvedValue(2);
-
+  it('detects duplicates, creates, updates, and deletes English books with direct URLs', async () => {
+    // Removed presign endpoint returns 404
     const presignRes = await request(app)
       .post('/api/v1/admin/uploads/presign')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         kind: 'pdf',
-        fileName: 'urdu-poetry.pdf',
+        fileName: 'sample.pdf',
         contentType: 'application/pdf',
         fileSizeBytes: 2500000,
       });
+    expect(presignRes.status).toBe(404);
 
-    expect(presignRes.status).toBe(200);
-    expect(presignRes.body.data.objectKey).toBe('books/2026/12/urdu-poetry-abc123.pdf');
-    expect(presignSpy).toHaveBeenCalledTimes(1);
+    // Non-English language rejected
+    const nonEnglishRes = await request(app)
+      .post('/api/v1/admin/books')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Non-English Book',
+        author: 'Some Author',
+        language: 'ur',
+        format: 'pdf',
+      });
+    expect(nonEnglishRes.status).toBe(400);
 
-    // Create Urdu RTL book
+    // Create English LTR book
     const createRes = await request(app)
       .post('/api/v1/admin/books')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        title: 'بانگِ درا (Bang-e-Dra)',
-        author: 'Allama Muhammad Iqbal',
-        description: 'Iqbal iconic Urdu poetry collection.',
-        language: 'ur',
+        title: 'The Great Gatsby',
+        author: 'F. Scott Fitzgerald',
+        description: 'A classic American novel of the Jazz Age.',
+        language: 'en',
         format: 'pdf',
-        categories: ['urdu-literature', 'poetry'],
-        tags: ['iqbal', 'urdu'],
-        isKidsSafe: true,
-        sourceType: 'r2_upload',
+        categories: ['fiction', 'classics'],
+        tags: ['american-literature', 'classics'],
+        isKidsSafe: false,
+        sourceType: 'direct_url',
         storage: {
-          fileKey: 'books/2026/12/urdu-poetry-abc123.pdf',
-          coverKey: 'covers/2026/12/bang-e-dra.webp',
+          fileUrl: 'https://example.com/books/great-gatsby.pdf',
+          coverUrl: 'https://example.com/covers/great-gatsby.webp',
           fileSizeBytes: 2500000,
         },
-        pageCount: 310,
+        pageCount: 218,
       });
 
     expect(createRes.status).toBe(201);
-    expect(createRes.body.data.textDirection).toBe('rtl');
+    expect(createRes.body.data.language).toBe('en');
+    expect(createRes.body.data.textDirection).toBe('ltr');
     const bookId = createRes.body.data._id as string;
 
     // Duplicate check catches matching normalized title + author
@@ -131,8 +135,8 @@ describe('Phase 3 API — R2 Presign, Admin Book CRUD, Duplicate Check, Import &
       .get('/api/v1/admin/books/check-duplicate')
       .set('Authorization', `Bearer ${adminToken}`)
       .query({
-        title: '  بانگِ درا (bang-e-dra) ',
-        author: 'allama   muhammad iqbal',
+        title: '  the   great gatsby ',
+        author: 'f. scott   fitzgerald',
       });
     expect(dupRes.status).toBe(200);
     expect(dupRes.body.data.isDuplicate).toBe(true);
@@ -146,15 +150,11 @@ describe('Phase 3 API — R2 Presign, Admin Book CRUD, Duplicate Check, Import &
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.data.status).toBe('draft');
 
-    // Delete cleans up DB + R2 objects
+    // Delete cleans up DB record
     const delRes = await request(app)
       .delete(`/api/v1/admin/books/${bookId}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(delRes.status).toBe(200);
-    expect(deleteSpy).toHaveBeenCalledWith([
-      'books/2026/12/urdu-poetry-abc123.pdf',
-      'covers/2026/12/bang-e-dra.webp',
-    ]);
   });
 
   it('searches and commits public domain imports and moderates reports', async () => {
@@ -195,7 +195,6 @@ describe('Phase 3 API — R2 Presign, Admin Book CRUD, Duplicate Check, Import &
         format: 'epub',
         coverUrl: 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg',
         externalFileUrl: 'https://www.gutenberg.org/ebooks/1342.epub.images',
-        mirrorToR2: false,
       });
 
     expect(commitRes.status).toBe(201);

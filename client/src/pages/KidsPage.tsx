@@ -3,7 +3,7 @@ import { Lock, ShieldCheck, Smile, Unlock, Volume2 } from 'lucide-react';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
 import { useKidsMode } from '@/context/KidsModeContext';
-import type { AgeGroup, ApiEnvelope, Book, BookLanguage } from '@/types';
+import type { AgeGroup, ApiEnvelope, Book } from '@/types';
 
 const AGE_PILLS: Array<{ label: string; value: AgeGroup | '' }> = [
   { label: 'All Ages', value: '' },
@@ -16,7 +16,6 @@ export function KidsPage() {
   const { isKidsMode, hasPin, enableKidsMode, disableKidsMode } = useKidsMode();
   const [books, setBooks] = useState<Book[]>([]);
   const [ageGroup, setAgeGroup] = useState<AgeGroup | ''>('');
-  const [language, setLanguage] = useState<BookLanguage | ''>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +33,6 @@ export function KidsPage() {
       limit: 24,
     };
     if (ageGroup) params.ageGroup = ageGroup;
-    if (language) params.language = language;
 
     apiClient
       .get<ApiEnvelope<Book[]>>('/books', { params })
@@ -54,7 +52,7 @@ export function KidsPage() {
     return () => {
       active = false;
     };
-  }, [ageGroup, language]);
+  }, [ageGroup]);
 
   const handlePinSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -135,7 +133,7 @@ export function KidsPage() {
           </div>
         </div>
 
-        {/* Age Group & Language Pills */}
+        {/* Age Group Pills */}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2">
             {AGE_PILLS.map((pill) => (
@@ -150,27 +148,6 @@ export function KidsPage() {
                 }`}
               >
                 {pill.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {[
-              { label: 'All Languages', value: '' as const },
-              { label: 'English', value: 'en' as const },
-              { label: 'اردو (Urdu)', value: 'ur' as const },
-            ].map((opt) => (
-              <button
-                key={opt.label}
-                type="button"
-                onClick={() => setLanguage(opt.value)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  language === opt.value
-                    ? 'bg-[#2B8A9E] text-white'
-                    : 'border border-border bg-surface text-umber hover:text-ink'
-                }`}
-              >
-                {opt.label}
               </button>
             ))}
           </div>
@@ -198,7 +175,6 @@ export function KidsPage() {
             type="button"
             onClick={() => {
               setAgeGroup('');
-              setLanguage('');
             }}
             className="mt-4 rounded-xl bg-[#E08E26] px-5 py-2.5 text-sm font-semibold text-white"
           >

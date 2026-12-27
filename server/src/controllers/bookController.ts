@@ -7,10 +7,10 @@ import { sendSuccess } from '../utils/apiResponse';
 
 export const listBooksQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
-  language: z.enum(['en', 'ur', 'other']).optional(),
+  language: z.enum(['en']).optional(),
   category: z.string().trim().max(60).optional(),
   format: z.enum(['pdf', 'epub']).optional(),
-  sourceType: z.enum(['r2_upload', 'public_domain']).optional(),
+  sourceType: z.enum(['direct_url', 'public_domain']).optional(),
   isKidsSafe: z
     .enum(['true', 'false'])
     .transform((val) => val === 'true')
@@ -85,20 +85,9 @@ export async function getBookShelves(
   try {
     const shelfLimit = 8;
 
-    const [trending, urduClassics, studyHub, kidsCorner, recentlyAdded] = await Promise.all([
+    const [trending, kidsCorner, recentlyAdded] = await Promise.all([
       Book.find({ status: 'published' })
         .sort({ 'stats.readsCount': -1, 'stats.averageRating': -1 })
-        .limit(shelfLimit)
-        .lean(),
-      Book.find({ status: 'published', language: 'ur' })
-        .sort({ 'stats.readsCount': -1, createdAt: -1 })
-        .limit(shelfLimit)
-        .lean(),
-      Book.find({
-        status: 'published',
-        categories: { $in: ['textbooks', 'study-hub', 'notes'] },
-      })
-        .sort({ createdAt: -1 })
         .limit(shelfLimit)
         .lean(),
       Book.find({ status: 'published', isKidsSafe: true })
@@ -113,8 +102,6 @@ export async function getBookShelves(
 
     sendSuccess(res, {
       trending,
-      urduClassics,
-      studyHub,
       kidsCorner,
       recentlyAdded,
     });

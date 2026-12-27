@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Book } from '@/types';
 
 interface BookCoverProps {
-  book: Pick<Book, 'title' | 'author' | 'language' | 'textDirection' | 'categories' | 'isKidsSafe' | 'storage'>;
+  book: Pick<Book, 'title' | 'author' | 'categories' | 'isKidsSafe' | 'storage'>;
   className?: string;
   size?: 'sm' | 'md' | 'lg';
 }
@@ -26,7 +26,6 @@ function getPaletteIndex(title: string): number {
 export function BookCover({ book, className = '', size = 'md' }: BookCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const coverUrl = book.storage?.coverUrl;
-  const isRtl = book.language === 'ur' || book.textDirection === 'rtl';
 
   if (coverUrl && !imgFailed) {
     return (
@@ -43,22 +42,14 @@ export function BookCover({ book, className = '', size = 'md' }: BookCoverProps)
   const palette = COVER_PALETTES[getPaletteIndex(book.title)];
   const titleSizeClass =
     size === 'lg'
-      ? isRtl
-        ? 'text-xl leading-[2.1]'
-        : 'text-xl leading-snug'
+      ? 'text-xl leading-snug'
       : size === 'sm'
-        ? isRtl
-          ? 'text-xs leading-[1.9]'
-          : 'text-xs leading-tight'
-        : isRtl
-          ? 'text-base leading-[2.0]'
-          : 'text-base leading-snug';
+        ? 'text-xs leading-tight'
+        : 'text-base leading-snug';
 
   return (
     <div
       className={`relative flex aspect-[2/3] w-full flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br ${palette.bg} ${palette.text} p-4 shadow-sm ${className}`}
-      dir={isRtl ? 'rtl' : 'ltr'}
-      lang={isRtl ? 'ur' : undefined}
     >
       {/* Subtle literary spine groove */}
       <div className="pointer-events-none absolute inset-y-0 left-2 w-px bg-white/15" />
@@ -69,9 +60,7 @@ export function BookCover({ book, className = '', size = 'md' }: BookCoverProps)
       </div>
 
       <div className="relative my-auto py-2">
-        <p
-          className={`line-clamp-3 font-semibold ${isRtl ? 'font-urdu' : 'font-display'} ${titleSizeClass}`}
-        >
+        <p className={`line-clamp-3 font-display font-semibold ${titleSizeClass}`}>
           {book.title}
         </p>
       </div>

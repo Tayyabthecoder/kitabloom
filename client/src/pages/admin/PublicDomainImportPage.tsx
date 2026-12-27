@@ -11,8 +11,8 @@ interface PublicDomainItem {
   title: string;
   author: string;
   description: string;
-  language: 'en' | 'ur' | 'other';
-  textDirection: 'ltr' | 'rtl';
+  language: 'en';
+  textDirection: 'ltr';
   format: 'epub' | 'pdf';
   categories: string[];
   tags: string[];
@@ -24,7 +24,6 @@ interface PublicDomainItem {
 function PublicDomainImportContent() {
   const [query, setQuery] = useState('');
   const [provider, setProvider] = useState<'gutendex' | 'openlibrary' | 'all'>('gutendex');
-  const [mirrorToR2, setMirrorToR2] = useState(true);
   const [results, setResults] = useState<PublicDomainItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [importingKey, setImportingKey] = useState<string | null>(null);
@@ -55,16 +54,13 @@ function PublicDomainImportContent() {
     setError(null);
 
     try {
-      const res = await apiClient.post<ApiEnvelope<{ book: { _id: string }; mirrored: boolean }>>(
+      const res = await apiClient.post<ApiEnvelope<{ book: { _id: string } }>>(
         '/admin/import/commit',
-        {
-          ...item,
-          mirrorToR2,
-        },
+        item,
       );
       setImportedKeys((prev) => ({
         ...prev,
-        [key]: res.data.data.mirrored ? 'Mirrored to R2' : 'Imported',
+        [key]: res.data.data.book ? 'Imported' : 'Imported',
       }));
     } catch (err) {
       setError(getApiErrorMessage(err, `Failed to import "${item.title}"`));
@@ -87,8 +83,8 @@ function PublicDomainImportContent() {
         Public Domain Catalog Importer
       </h1>
       <p className="mt-1 text-sm text-umber">
-        Search Project Gutenberg (Gutendex) and Open Library and import legal free books with one
-        click.
+        Search Project Gutenberg (Gutendex) and Open Library for English titles and import legal
+        free books with one click.
       </p>
 
       <form
@@ -101,7 +97,7 @@ function PublicDomainImportContent() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Jane Austen, Iqbal, Physics, Fairy Tales..."
+            placeholder="Search Jane Austen, Dickens, Fairy Tales..."
             className="w-full rounded-xl border border-border bg-paper py-2.5 pl-10 pr-4 text-sm text-ink focus:border-terracotta focus:outline-none"
           />
         </div>
@@ -125,16 +121,6 @@ function PublicDomainImportContent() {
           Search
         </button>
       </form>
-
-      <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-umber">
-        <input
-          type="checkbox"
-          checked={mirrorToR2}
-          onChange={(e) => setMirrorToR2(e.target.checked)}
-          className="h-4 w-4 accent-terracotta"
-        />
-        Mirror EPUB &amp; cover to Cloudflare R2 when available (prevents external CORS errors)
-      </label>
 
       {error && (
         <div className="mt-4 rounded-xl border border-terracotta/30 bg-terracotta/10 px-4 py-3 text-sm text-terracotta">

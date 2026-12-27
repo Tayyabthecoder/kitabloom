@@ -64,18 +64,6 @@ export function Navbar() {
               <NavLink to="/browse" className={navLinkClass}>
                 Browse
               </NavLink>
-              <Link
-                to="/browse?language=ur"
-                className="whitespace-nowrap text-sm font-medium text-umber transition hover:text-ink"
-              >
-                Urdu Adab
-              </Link>
-              <Link
-                to="/browse?category=textbooks"
-                className="whitespace-nowrap text-sm font-medium text-umber transition hover:text-ink"
-              >
-                Study Hub
-              </Link>
               <NavLink to="/kids" className={navLinkClass}>
                 Kids Corner
               </NavLink>

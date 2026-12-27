@@ -10,7 +10,7 @@ export function Footer() {
           <div>
             <p className="font-display text-base font-semibold text-ink">Kitabloom</p>
             <p className="text-xs text-umber">
-              Free multi-language e-library — where stories &amp; knowledge bloom.
+              Free English e-library — where stories &amp; knowledge bloom.
             </p>
           </div>
         </div>
@@ -18,12 +18,6 @@ export function Footer() {
         <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-umber">
           <Link to="/browse" className="hover:text-ink">
             Browse Catalog
-          </Link>
-          <Link to="/browse?language=ur" className="hover:text-ink">
-            Urdu Adab
-          </Link>
-          <Link to="/browse?category=textbooks" className="hover:text-ink">
-            Study Hub
           </Link>
           <Link to="/kids" className="hover:text-ink">
             Kids Corner
