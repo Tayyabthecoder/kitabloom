@@ -1,0 +1,31 @@
+# Project Blueprint Docs (Excluded per user preference)
+docs/
+
+# Dependencies
+node_modules/
+
+# Environment Variables & Secrets
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# Build Outputs & Caches
+dist/
+build/
+client/dist/
+server/dist/
+.vite/
+.vercel/
+*.tsbuildinfo
+
+# Logs & OS Files
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Test Coverage
+coverage/
