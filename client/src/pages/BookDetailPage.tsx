@@ -93,14 +93,19 @@ export function BookDetailPage() {
   const isRtl = book.language === 'ur' || book.textDirection === 'rtl';
   const isTtsReady = book.tags?.includes('tts-ready') || book.format === 'epub';
 
-  const handleSelectShelf = (shelfLabel: string, shelfValue: string) => {
+  const handleSelectShelf = async (shelfLabel: string, shelfValue: string) => {
     setShelfMenuOpen(false);
     if (!isAuthenticated) {
       openAuthModal('login');
       return;
     }
-    setSelectedShelf(shelfValue);
-    setNotice(`Selected "${shelfLabel}" — shelf sync activates with Phase 4 Library API.`);
+    try {
+      await apiClient.put(`/library/${book._id}`, { shelf: shelfValue });
+      setSelectedShelf(shelfValue);
+      setNotice(`Saved to "${shelfLabel}" in My Library.`);
+    } catch (err) {
+      setNotice(getApiErrorMessage(err, 'Could not update reading shelf.'));
+    }
   };
 
   const handleSaveOffline = () => {

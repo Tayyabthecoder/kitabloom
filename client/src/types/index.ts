@@ -95,3 +95,48 @@ export interface BooksFilterParams {
   page?: number;
   limit?: number;
 }
+
+export type ShelfType = 'currently_reading' | 'want_to_read' | 'favorites' | 'completed';
+
+export interface UserLibraryEntry {
+  _id: string;
+  userId: string;
+  bookId: Book | string;
+  shelf: ShelfType;
+  isFavorite: boolean;
+  progress: {
+    percentage: number;
+    pdfPage: number;
+    epubCfi?: string;
+    lastReadAt?: string;
+  };
+  updatedAt: string;
+}
+
+export type AnnotationType = 'bookmark' | 'highlight' | 'note';
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+export interface BookAnnotation {
+  _id: string;
+  userId: string;
+  bookId: string | Pick<Book, '_id' | 'title' | 'slug' | 'author' | 'format' | 'language' | 'textDirection'>;
+  type: AnnotationType;
+  location: {
+    pdfPage?: number;
+    epubCfiRange?: string;
+  };
+  selectedText?: string;
+  noteText?: string;
+  color: HighlightColor;
+  createdAt: string;
+}
+
+export interface ReaderSessionData {
+  book: Book;
+  streamUrl: string | null;
+  hasStreamFile: boolean;
+  isPreview: boolean;
+  maxPreviewPages?: number;
+  libraryEntry?: UserLibraryEntry | null;
+  annotations?: BookAnnotation[];
+}

@@ -3,9 +3,10 @@ import { ArrowRight, BookOpen, GraduationCap, Search, Sparkles, Star } from 'luc
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
+import { BookCover } from '@/components/common/BookCover';
 import { useAuth } from '@/context/AuthContext';
 import { useKidsMode } from '@/context/KidsModeContext';
-import type { ApiEnvelope, Book, BookShelves } from '@/types';
+import type { ApiEnvelope, Book, BookShelves, UserLibraryEntry } from '@/types';
 
 const QUICK_CHIPS = [
   { label: 'Fiction', to: '/browse?category=fiction' },
@@ -69,10 +70,22 @@ export function HomePage() {
   const { user, isAuthenticated, openAuthModal } = useAuth();
   const { isKidsMode } = useKidsMode();
   const [shelves, setShelves] = useState<BookShelves | null>(null);
+  const [continueReading, setContinueReading] = useState<UserLibraryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [heroQuery, setHeroQuery] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setContinueReading([]);
+      return;
+    }
+    apiClient
+      .get<ApiEnvelope<UserLibraryEntry[]>>('/library?shelf=currently_reading')
+      .then((res) => setContinueReading(res.data.data.slice(0, 4)))
+      .catch(() => setContinueReading([]));
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let active = true;
@@ -164,31 +177,74 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Continue Reading / Reader Welcome Strip */}
+      {/* Continue Reading Strip */}
       {isAuthenticated && user ? (
-        <section className="mt-8 rounded-2xl border border-border bg-subtle/70 p-5 sm:flex sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-terracotta/15 text-terracotta">
-              <BookOpen className="h-5 w-5" />
+        continueReading.length > 0 ? (
+          <section className="mt-8 rounded-2xl border border-border bg-surface p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold text-ink">Continue Reading</h2>
+              <Link
+                to="/library"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-terracotta hover:underline"
+              >
+                My Library
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-ink">
-                Welcome back, {user.name}
-              </h2>
-              <p className="text-xs text-umber">
-                Your reading shelves, bookmarks, and preferences ({user.preferences.readerTheme}{' '}
-                mode) stay synced across devices.
-              </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {continueReading.map((entry) => {
+                const book = entry.bookId as Book;
+                const pct = entry.progress?.percentage || 0;
+                return (
+                  <Link
+                    key={entry._id}
+                    to={`/read/${book._id}`}
+                    className="flex items-center gap-3 rounded-xl border border-border bg-paper p-3 transition hover:border-terracotta/50"
+                  >
+                    <div className="w-12 shrink-0">
+                      <BookCover book={book} size="sm" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-sm font-semibold text-ink">
+                        {book.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-umber">
+                        {pct}% {book.format === 'pdf' && entry.progress?.pdfPage ? `• Page ${entry.progress.pdfPage}` : ''}
+                      </p>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-subtle">
+                        <div className="h-full bg-terracotta" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
-          </div>
-          <Link
-            to="/library"
-            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-surface px-4 py-2 text-xs font-semibold text-ink shadow-sm transition hover:text-terracotta sm:mt-0"
-          >
-            Open My Library
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </section>
+          </section>
+        ) : (
+          <section className="mt-8 rounded-2xl border border-border bg-subtle/70 p-5 sm:flex sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-terracotta/15 text-terracotta">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-semibold text-ink">
+                  Welcome back, {user.name}
+                </h2>
+                <p className="text-xs text-umber">
+                  Your reading shelves, bookmarks, and preferences ({user.preferences.readerTheme}{' '}
+                  mode) stay synced across devices.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/library"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-surface px-4 py-2 text-xs font-semibold text-ink shadow-sm transition hover:text-terracotta sm:mt-0"
+            >
+              Open My Library
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </section>
+        )
       ) : (
         <section className="mt-8 rounded-2xl border border-border bg-subtle/70 p-5 sm:flex sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5">
