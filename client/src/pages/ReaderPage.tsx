@@ -7,7 +7,9 @@ import { NotesDrawer } from '@/components/reader/NotesDrawer';
 import { PdfReader } from '@/components/reader/PdfReader';
 import { PdfZoomMode, ReaderToolbar } from '@/components/reader/ReaderToolbar';
 import { useAuth } from '@/context/AuthContext';
+import { useOfflineBook } from '@/hooks/useOfflineBook';
 import { useTextToSpeech } from '@/hooks/useTextToSpeech';
+import { getOfflineBook, queuePendingProgress } from '@/services/offlineDb';
 import type {
   ApiEnvelope,
   BookAnnotation,
@@ -27,6 +29,7 @@ export function ReaderPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [localFileBuffer, setLocalFileBuffer] = useState<ArrayBuffer | null>(null);
+  const offline = useOfflineBook(bookId);
 
   const [toolbarVisible, setToolbarVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -67,21 +70,44 @@ export function ReaderPage() {
     }
   }, [user]);
 
-  // Fetch read-session (auth) or preview-session (guest)
+  // Fetch read-session (auth) or preview-session (guest), falling back to IndexedDB offline copy
   useEffect(() => {
     if (!bookId || authLoading) return;
     let active = true;
     setLoading(true);
 
-    const endpoint = isAuthenticated
-      ? `/books/${encodeURIComponent(bookId)}/read-session`
-      : `/books/${encodeURIComponent(bookId)}/preview-session`;
+    const loadFromOfflineOrNetwork = async () => {
+      const offlineRecord = await getOfflineBook(bookId).catch(() => undefined);
+      if (offlineRecord && !navigator.onLine) {
+        if (!active) return;
+        const buf = await offlineRecord.fileBlob.arrayBuffer();
+        setLocalFileBuffer(buf);
+        setSession({
+          book: offlineRecord.book,
+          streamUrl: null,
+          hasStreamFile: true,
+          isPreview: false,
+          annotations: [],
+        });
+        setError(null);
+        setLoading(false);
+        return;
+      }
 
-    apiClient
-      .get<ApiEnvelope<ReaderSessionData>>(endpoint)
-      .then((res) => {
+      const endpoint = isAuthenticated
+        ? `/books/${encodeURIComponent(bookId)}/read-session`
+        : `/books/${encodeURIComponent(bookId)}/preview-session`;
+
+      try {
+        const res = await apiClient.get<ApiEnvelope<ReaderSessionData>>(endpoint);
         if (!active) return;
         const data = res.data.data;
+
+        if (offlineRecord && !localFileBuffer) {
+          const buf = await offlineRecord.fileBlob.arrayBuffer();
+          if (active) setLocalFileBuffer(buf);
+        }
+
         setSession(data);
         setAnnotations(data.annotations || []);
         setGuestWallOpen(false);
@@ -113,31 +139,51 @@ export function ReaderPage() {
         }
 
         setError(null);
-      })
-      .catch((err) => {
-        if (active) setError(getApiErrorMessage(err, 'Unable to open reader session'));
-      })
-      .finally(() => {
+      } catch (err) {
+        if (offlineRecord && active) {
+          const buf = await offlineRecord.fileBlob.arrayBuffer();
+          setLocalFileBuffer(buf);
+          setSession({
+            book: offlineRecord.book,
+            streamUrl: null,
+            hasStreamFile: true,
+            isPreview: false,
+            annotations: [],
+          });
+          setError(null);
+        } else if (active) {
+          setError(getApiErrorMessage(err, 'Unable to open reader session'));
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+
+    void loadFromOfflineOrNetwork();
 
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, isAuthenticated, authLoading, searchParams, user?.preferences?.fontFamily]);
 
   const tts = useTextToSpeech({
     language: session?.book.language || 'en',
   });
 
-  // Flush progress helper
+  // Flush progress helper (queues to IndexedDB when offline)
   const flushProgress = useCallback(
     async (payload: { percentage: number; pdfPage?: number; epubCfi?: string }) => {
-      if (!isAuthenticated || !session?.book._id) return;
+      if (!session?.book._id) return;
+      if (!navigator.onLine) {
+        await queuePendingProgress({ bookId: session.book._id, ...payload }).catch(() => undefined);
+        return;
+      }
+      if (!isAuthenticated) return;
       try {
         await apiClient.put(`/library/${session.book._id}/progress`, payload);
       } catch {
-        // Silent retry on next interval
+        await queuePendingProgress({ bookId: session.book._id, ...payload }).catch(() => undefined);
       }
     },
     [isAuthenticated, session?.book._id],
@@ -374,6 +420,19 @@ export function ReaderPage() {
         }}
         onTtsStop={tts.stop}
         onTtsSpeedChange={tts.changeSpeed}
+        isSavedOffline={offline.isSavedOffline}
+        offlineDownloading={offline.downloading}
+        onSaveOffline={
+          isAuthenticated
+            ? () => {
+                if (offline.isSavedOffline) {
+                  void offline.deleteOfflineCopy(session.book._id);
+                } else {
+                  void offline.downloadForOffline(session.book);
+                }
+              }
+            : () => openAuthModal('login')
+        }
       />
 
       {/* Main Reader Canvas or Local Sample Fallback when no R2 stream yet */}

@@ -4,17 +4,23 @@ import {
   BookMarked,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
   Download,
   Flag,
   Globe,
+  Loader2,
   Star,
+  Trash2,
   Volume2,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCover } from '@/components/common/BookCover';
+import { ReportBookModal } from '@/components/common/ReportBookModal';
+import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { useAuth } from '@/context/AuthContext';
+import { useOfflineBook } from '@/hooks/useOfflineBook';
 import type { ApiEnvelope, Book } from '@/types';
 
 const SHELF_OPTIONS = [
@@ -34,6 +40,9 @@ export function BookDetailPage() {
   const [shelfMenuOpen, setShelfMenuOpen] = useState(false);
   const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  const offline = useOfflineBook(book?._id);
 
   useEffect(() => {
     if (!idOrSlug) return;
@@ -108,12 +117,17 @@ export function BookDetailPage() {
     }
   };
 
-  const handleSaveOffline = () => {
+  const handleSaveOffline = async () => {
     if (!isAuthenticated) {
       openAuthModal('login');
       return;
     }
-    setNotice('Offline IndexedDB download activates in Phase 5 (Offline PWA).');
+    if (offline.isSavedOffline) {
+      await offline.deleteOfflineCopy(book._id);
+      setNotice('Removed offline copy from this device.');
+    } else {
+      await offline.downloadForOffline(book);
+    }
   };
 
   const handleReportIssue = () => {
@@ -121,7 +135,7 @@ export function BookDetailPage() {
       openAuthModal('login');
       return;
     }
-    setNotice('Book issue reporting modal activates in Phase 5 (Community & Moderation).');
+    setReportOpen(true);
   };
 
   return (
@@ -172,7 +186,7 @@ export function BookDetailPage() {
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => handleSelectShelf(opt.label, opt.value)}
+                      onClick={() => void handleSelectShelf(opt.label, opt.value)}
                       className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-ink hover:bg-subtle"
                     >
                       <span>{opt.label}</span>
@@ -186,18 +200,38 @@ export function BookDetailPage() {
             {isAuthenticated && (
               <button
                 type="button"
-                onClick={handleSaveOffline}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-semibold text-forest transition hover:bg-subtle"
+                disabled={offline.downloading}
+                onClick={() => void handleSaveOffline()}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+                  offline.isSavedOffline
+                    ? 'border-forest/30 bg-forest/10 text-forest hover:bg-forest/15'
+                    : 'border-border bg-surface text-forest hover:bg-subtle'
+                }`}
               >
-                <Download className="h-4 w-4" />
-                Save for Offline
+                {offline.downloading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Downloading ({offline.progress}%)
+                  </>
+                ) : offline.isSavedOffline ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    Saved Offline ✓
+                    <Trash2 className="ml-1 h-3.5 w-3.5 opacity-60" />
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" />
+                    Save for Offline
+                  </>
+                )}
               </button>
             )}
           </div>
 
-          {notice && (
+          {(notice || offline.error) && (
             <p className="mt-3 rounded-xl border border-border bg-subtle p-3 text-xs text-umber">
-              {notice}
+              {offline.error || notice}
             </p>
           )}
         </div>
@@ -310,28 +344,21 @@ export function BookDetailPage() {
           </div>
 
           {/* Ratings & Reviews Section */}
-          <section className="mt-10 rounded-2xl border border-border bg-surface p-6">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Ratings &amp; Reviews
-              </h2>
-              {!isAuthenticated && (
-                <button
-                  type="button"
-                  onClick={() => openAuthModal('login')}
-                  className="text-xs font-semibold text-terracotta hover:underline"
-                >
-                  Sign in to review
-                </button>
-              )}
-            </div>
-            <p className="mt-2 text-sm text-umber">
-              Reader reviews and star rating submissions will appear here once Phase 5 community
-              endpoints are wired.
-            </p>
-          </section>
+          <ReviewsSection
+            bookId={book._id}
+            onStatsUpdated={(stats) =>
+              setBook((prev) => (prev ? { ...prev, stats: { ...prev.stats, ...stats } } : prev))
+            }
+          />
         </div>
       </div>
+
+      <ReportBookModal
+        open={reportOpen}
+        bookId={book._id}
+        bookTitle={book.title}
+        onClose={() => setReportOpen(false)}
+      />
     </div>
   );
 }

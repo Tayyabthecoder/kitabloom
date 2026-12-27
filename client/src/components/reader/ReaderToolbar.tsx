@@ -1,6 +1,8 @@
 import {
   ArrowLeft,
   Bookmark,
+  CheckCircle2,
+  Download,
   Maximize2,
   Minimize2,
   Pause,
@@ -45,6 +47,9 @@ interface ReaderToolbarProps {
   onTtsPlayPause: () => void;
   onTtsStop: () => void;
   onTtsSpeedChange: (speed: TtsSpeed) => void;
+  isSavedOffline?: boolean;
+  offlineDownloading?: boolean;
+  onSaveOffline?: () => void;
 }
 
 const THEME_OPTIONS: Array<{ id: ReaderTheme; label: string; swatch: string }> = [
@@ -82,6 +87,9 @@ export function ReaderToolbar({
   onTtsPlayPause,
   onTtsStop,
   onTtsSpeedChange,
+  isSavedOffline = false,
+  offlineDownloading = false,
+  onSaveOffline,
 }: ReaderToolbarProps) {
   return (
     <header
@@ -169,6 +177,31 @@ export function ReaderToolbar({
               ) : (
                 <Volume2 className="h-4 w-4" />
               )}
+            </button>
+          )}
+
+          {/* Offline Status / Download */}
+          {onSaveOffline && (
+            <button
+              type="button"
+              disabled={offlineDownloading}
+              onClick={onSaveOffline}
+              title={isSavedOffline ? 'Saved Offline' : 'Save for Offline'}
+              aria-label="Save for offline reading"
+              className={`hidden h-10 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition sm:inline-flex ${
+                isSavedOffline
+                  ? 'border-forest/30 bg-forest/10 text-forest'
+                  : 'border-border bg-paper text-ink hover:bg-subtle'
+              }`}
+            >
+              {isSavedOffline ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">
+                {offlineDownloading ? 'Saving...' : isSavedOffline ? 'Offline ✓' : 'Offline'}
+              </span>
             </button>
           )}
 

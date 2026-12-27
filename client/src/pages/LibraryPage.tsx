@@ -13,6 +13,11 @@ import { Link } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCover } from '@/components/common/BookCover';
 import { useAuth } from '@/context/AuthContext';
+import {
+  listOfflineBooks,
+  OfflineBookRecord,
+  removeOfflineBook,
+} from '@/services/offlineDb';
 import type { ApiEnvelope, Book, BookAnnotation, ShelfType, UserLibraryEntry } from '@/types';
 
 type LibraryTab = 'currently_reading' | 'want_to_read' | 'favorites' | 'offline' | 'annotations';
@@ -30,10 +35,14 @@ export function LibraryPage() {
   const [tab, setTab] = useState<LibraryTab>('currently_reading');
   const [entries, setEntries] = useState<UserLibraryEntry[]>([]);
   const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
+  const [offlineBooks, setOfflineBooks] = useState<OfflineBookRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadLibrary = useCallback(async () => {
+    const cached = await listOfflineBooks().catch(() => []);
+    setOfflineBooks(cached);
+
     if (!isAuthenticated) {
       setLoading(false);
       return;
@@ -53,6 +62,11 @@ export function LibraryPage() {
       setLoading(false);
     }
   }, [isAuthenticated]);
+
+  const handleRemoveOffline = async (bookId: string) => {
+    await removeOfflineBook(bookId);
+    setOfflineBooks((prev) => prev.filter((item) => item.bookId !== bookId));
+  };
 
   useEffect(() => {
     if (!authLoading) {
@@ -106,7 +120,7 @@ export function LibraryPage() {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && offlineBooks.length === 0) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center sm:px-6">
         <div className="rounded-3xl border border-border bg-surface p-8 shadow-sm">
@@ -140,6 +154,8 @@ export function LibraryPage() {
     );
   }
 
+  const activeTab: LibraryTab = !isAuthenticated && offlineBooks.length > 0 ? 'offline' : tab;
+
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
       <div className="border-b border-border pb-6">
@@ -155,7 +171,7 @@ export function LibraryPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                tab === t.id
+                activeTab === t.id
                   ? 'bg-terracotta text-white'
                   : 'border border-border bg-surface text-umber hover:text-ink'
               }`}
@@ -178,17 +194,63 @@ export function LibraryPage() {
             <div key={idx} className="h-36 animate-pulse rounded-2xl bg-subtle" />
           ))}
         </div>
-      ) : tab === 'offline' ? (
-        <div className="mt-8 rounded-2xl border border-border bg-surface p-10 text-center">
-          <Download className="mx-auto h-9 w-9 text-forest" />
-          <h2 className="mt-3 font-display text-xl font-semibold text-ink">
-            Offline PWA Downloads
-          </h2>
-          <p className="mt-1.5 text-sm text-umber">
-            IndexedDB offline book storage and offline progress sync activate in Phase 5.
-          </p>
-        </div>
-      ) : tab === 'annotations' ? (
+      ) : activeTab === 'offline' ? (
+        offlineBooks.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-border bg-surface p-10 text-center">
+            <Download className="mx-auto h-9 w-9 text-forest" />
+            <h2 className="mt-3 font-display text-xl font-semibold text-ink">
+              No Offline Books Saved Yet
+            </h2>
+            <p className="mt-1.5 text-sm text-umber">
+              Open any book and click “Save for Offline” to read without an internet connection.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {offlineBooks.map((item) => (
+              <div
+                key={item.bookId}
+                className="flex gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm"
+              >
+                <div className="w-20 shrink-0">
+                  <BookCover book={item.book} size="sm" />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div>
+                    <span className="inline-block rounded bg-forest/15 px-2 py-0.5 text-[10px] font-semibold text-forest">
+                      Available Offline ✓
+                    </span>
+                    <h3 className="mt-1.5 line-clamp-1 font-display text-base font-semibold text-ink">
+                      {item.book.title}
+                    </h3>
+                    <p className="truncate text-xs text-umber">{item.book.author}</p>
+                    <p className="mt-1 text-[11px] text-umber">
+                      {(item.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB •{' '}
+                      {item.book.format.toUpperCase()}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <Link
+                      to={`/read/${item.bookId}`}
+                      className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Read Offline
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveOffline(item.bookId)}
+                      aria-label="Remove offline book"
+                      className="rounded-lg border border-border p-1.5 text-umber hover:text-terracotta"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : activeTab === 'annotations' ? (
         <div className="mt-6 space-y-3">
           {annotations.length === 0 ? (
             <div className="rounded-2xl border border-border bg-surface p-10 text-center text-sm text-umber">
