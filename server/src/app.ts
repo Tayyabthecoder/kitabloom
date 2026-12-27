@@ -9,10 +9,20 @@ import v1Routes from './routes/v1';
 
 const app = express();
 
+// Trust Vercel / reverse-proxy X-Forwarded-For headers for accurate rate limiting
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin || env.allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
     credentials: true,
   }),
 );
