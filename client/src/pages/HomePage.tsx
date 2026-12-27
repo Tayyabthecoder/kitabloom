@@ -1,0 +1,277 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, GraduationCap, Search, Sparkles, Star } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { apiClient, getApiErrorMessage } from '@/api/client';
+import { BookCard } from '@/components/common/BookCard';
+import { useAuth } from '@/context/AuthContext';
+import { useKidsMode } from '@/context/KidsModeContext';
+import type { ApiEnvelope, Book, BookShelves } from '@/types';
+
+const QUICK_CHIPS = [
+  { label: 'Fiction', to: '/browse?category=fiction' },
+  { label: 'Urdu Literature', to: '/browse?language=ur' },
+  { label: 'Textbooks & Notes', to: '/browse?category=textbooks' },
+  { label: 'Self-Help', to: '/browse?category=self-help' },
+  { label: 'Kids Stories', to: '/browse?isKidsSafe=true' },
+];
+
+interface ShelfSectionProps {
+  title: string;
+  subtitle: string;
+  viewAllTo: string;
+  books: Book[];
+  kidsAccent?: boolean;
+  rtlTitle?: boolean;
+}
+
+function ShelfSection({
+  title,
+  subtitle,
+  viewAllTo,
+  books,
+  kidsAccent = false,
+  rtlTitle = false,
+}: ShelfSectionProps) {
+  if (books.length === 0) return null;
+
+  return (
+    <section className="py-8">
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <h2
+            className={`font-display text-2xl font-semibold text-ink ${
+              rtlTitle ? 'tracking-tight' : ''
+            }`}
+          >
+            {title}
+          </h2>
+          <p className="mt-1 text-sm text-umber">{subtitle}</p>
+        </div>
+        <Link
+          to={viewAllTo}
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-terracotta transition hover:gap-2"
+        >
+          View all
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4">
+        {books.slice(0, 4).map((book) => (
+          <BookCard key={book._id} book={book} kidsAccent={kidsAccent} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function HomePage() {
+  const { user, isAuthenticated, openAuthModal } = useAuth();
+  const { isKidsMode } = useKidsMode();
+  const [shelves, setShelves] = useState<BookShelves | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [heroQuery, setHeroQuery] = useState('');
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    apiClient
+      .get<ApiEnvelope<BookShelves>>('/books/shelves')
+      .then((res) => {
+        if (active) {
+          setShelves(res.data.data);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(getApiErrorMessage(err, 'Could not load library shelves'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleHeroSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (heroQuery.trim()) params.set('q', heroQuery.trim());
+    if (isKidsMode) params.set('isKidsSafe', 'true');
+    navigate(`/browse${params.toString() ? `?${params.toString()}` : ''}`);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
+      {/* Editorial Hero Banner */}
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-10 shadow-sm sm:px-10 sm:py-14">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-terracotta/5 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-56 w-56 rounded-full bg-forest/5 blur-2xl" />
+
+        <div className="relative max-w-3xl">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-subtle px-3 py-1 text-xs font-semibold text-terracotta">
+            <Sparkles className="h-3.5 w-3.5" />
+            Free Multi-Language E-Library
+          </span>
+
+          <h1 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-5xl">
+            Free books for curious minds — in English, Urdu, and beyond.
+          </h1>
+
+          <p className="mt-4 max-w-2xl font-serif text-base leading-relaxed text-umber sm:text-lg">
+            Discover timeless literature, authentic Urdu Nastaliq classics, student textbooks,
+            and safe kids stories. Read comfortably in Paper, Sepia, or Night mode.
+          </p>
+
+          {/* Hero Search */}
+          <form onSubmit={handleHeroSearch} className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-umber" />
+              <input
+                type="search"
+                value={heroQuery}
+                onChange={(e) => setHeroQuery(e.target.value)}
+                placeholder="Search by title, author, subject, or Urdu..."
+                className="w-full rounded-2xl border border-border bg-paper py-3.5 pl-11 pr-4 text-sm text-ink placeholder:text-umber/70 focus:border-terracotta focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-2xl bg-terracotta px-6 py-3.5 text-sm font-semibold text-white transition hover:opacity-95"
+            >
+              Search Library
+            </button>
+          </form>
+
+          {/* Quick Jump Category Chips */}
+          {!isKidsMode && (
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {QUICK_CHIPS.map((chip) => (
+                <Link
+                  key={chip.label}
+                  to={chip.to}
+                  className="rounded-full border border-border bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition hover:border-terracotta hover:text-terracotta"
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Continue Reading / Reader Welcome Strip */}
+      {isAuthenticated && user ? (
+        <section className="mt-8 rounded-2xl border border-border bg-subtle/70 p-5 sm:flex sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-terracotta/15 text-terracotta">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Welcome back, {user.name}
+              </h2>
+              <p className="text-xs text-umber">
+                Your reading shelves, bookmarks, and preferences ({user.preferences.readerTheme}{' '}
+                mode) stay synced across devices.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/library"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-surface px-4 py-2 text-xs font-semibold text-ink shadow-sm transition hover:text-terracotta sm:mt-0"
+          >
+            Open My Library
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      ) : (
+        <section className="mt-8 rounded-2xl border border-border bg-subtle/70 p-5 sm:flex sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest/15 text-forest">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-lg font-semibold text-ink">
+                Preview any book free, unlock full reading in seconds
+              </h2>
+              <p className="text-xs text-umber">
+                Create a free account to read unlimited books, save highlights, and download for
+                offline study.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => openAuthModal('register')}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95 sm:mt-0"
+          >
+            <Star className="h-3.5 w-3.5" />
+            Join Free
+          </button>
+        </section>
+      )}
+
+      {/* Loading / Error States */}
+      {loading && (
+        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="aspect-[2/3] animate-pulse rounded-xl border border-border bg-subtle"
+            />
+          ))}
+        </div>
+      )}
+
+      {error && !loading && (
+        <div className="mt-8 rounded-2xl border border-terracotta/30 bg-terracotta/10 p-5 text-sm text-terracotta">
+          {error}
+        </div>
+      )}
+
+      {/* Curated Shelves */}
+      {shelves && !loading && (
+        <div className="mt-4 divide-y divide-border/70">
+          {!isKidsMode && (
+            <>
+              <ShelfSection
+                title="Trending & Top Rated"
+                subtitle="Popular reads loved by the Kitabloom community"
+                viewAllTo="/browse?sort=popular"
+                books={shelves.trending}
+              />
+
+              <ShelfSection
+                title="Urdu Adab & Classics"
+                subtitle="Authentic Right-to-Left reading with Noto Nastaliq Urdu typography"
+                viewAllTo="/browse?language=ur"
+                books={shelves.urduClassics}
+                rtlTitle
+              />
+
+              <ShelfSection
+                title="Student Study Hub"
+                subtitle="Textbooks, FSc/University notes, and quick study guides"
+                viewAllTo="/browse?category=textbooks"
+                books={shelves.studyHub}
+              />
+            </>
+          )}
+
+          <ShelfSection
+            title="Kids Corner"
+            subtitle="Safe, joyful stories curated for young readers"
+            viewAllTo="/browse?isKidsSafe=true"
+            books={shelves.kidsCorner}
+            kidsAccent
+          />
+        </div>
+      )}
+    </div>
+  );
+}
