@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Noto Nastaliq Urdu';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/noto-nastaliq-urdu-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Nastaliq Urdu';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/noto-nastaliq-urdu-700.woff2') format('woff2');
+}
+
+:root {
+  --bg-primary: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1ece3;
+  --text-primary: #1f1d1a;
+  --text-secondary: #665e54;
+  --accent-primary: #8c3b2b;
+  --accent-secondary: #2f5d50;
+  --accent-kids: #e08e26;
+  --border-subtle: #e4ddd2;
+}
+
+.dark {
+  --bg-primary: #161412;
+  --bg-surface: #211e1b;
+  --bg-subtle: #2c2824;
+  --text-primary: #f3efe8;
+  --text-secondary: #ada498;
+  --accent-primary: #d17a63;
+  --accent-secondary: #529985;
+  --accent-kids: #e08e26;
+  --border-subtle: #36312c;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
