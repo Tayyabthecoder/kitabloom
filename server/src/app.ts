@@ -2,18 +2,17 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Request, Response } from 'express';
 import helmet from 'helmet';
+import { env } from './config/env';
+import { ensureDbConnection } from './middleware/dbMiddleware';
+import { errorHandler } from './middleware/errorHandler';
+import v1Routes from './routes/v1';
 
 const app = express();
-
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
 
 app.use(helmet());
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: env.allowedOrigins,
     credentials: true,
   }),
 );
@@ -27,12 +26,14 @@ app.get('/api/v1/health', (_req: Request, res: Response) => {
     data: {
       status: 'ok',
       service: 'kitabloom-api',
-      environment: process.env.NODE_ENV || 'development',
+      environment: env.nodeEnv,
       timestamp: new Date().toISOString(),
     },
     message: 'Kitabloom API is healthy',
   });
 });
+
+app.use('/api/v1', ensureDbConnection, v1Routes);
 
 app.use('/api/v1/*', (_req: Request, res: Response) => {
   res.status(404).json({
@@ -41,5 +42,7 @@ app.use('/api/v1/*', (_req: Request, res: Response) => {
     message: 'API route not found',
   });
 });
+
+app.use(errorHandler);
 
 export default app;
