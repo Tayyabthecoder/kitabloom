@@ -7,6 +7,9 @@ import { BookDetailPage } from './pages/BookDetailPage';
 import { BrowsePage } from './pages/BrowsePage';
 import { HomePage } from './pages/HomePage';
 import { PhaseStubPage } from './pages/PhaseStubPage';
+import { AdminBookFormPage } from './pages/admin/AdminBookFormPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { PublicDomainImportPage } from './pages/admin/PublicDomainImportPage';
 
 function App() {
   return (
@@ -48,16 +51,10 @@ function App() {
               />
             }
           />
-          <Route
-            path="/admin"
-            element={
-              <PhaseStubPage
-                title="Admin Dashboard"
-                phase="Coming in Phase 3"
-                description="Direct-to-Cloudflare-R2 PDF/EPUB uploads, auto cover/page-count extraction, public domain importer, and moderation queue."
-              />
-            }
-          />
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/books/new" element={<AdminBookFormPage />} />
+          <Route path="/admin/books/:id/edit" element={<AdminBookFormPage />} />
+          <Route path="/admin/import" element={<PublicDomainImportPage />} />
           <Route
             path="*"
             element={

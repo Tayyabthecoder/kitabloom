@@ -40,4 +40,19 @@ export const env = {
       .map((origin) => origin.trim())
       .filter(Boolean);
   },
+  get r2AccountId(): string {
+    return process.env.R2_ACCOUNT_ID || '';
+  },
+  get r2AccessKeyId(): string {
+    return process.env.R2_ACCESS_KEY_ID || '';
+  },
+  get r2SecretAccessKey(): string {
+    return process.env.R2_SECRET_ACCESS_KEY || '';
+  },
+  get r2BucketName(): string {
+    return process.env.R2_BUCKET_NAME || '';
+  },
+  get r2PublicCoverBaseUrl(): string {
+    return process.env.R2_PUBLIC_COVER_BASE_URL || '';
+  },
 };
