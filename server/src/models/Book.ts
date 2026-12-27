@@ -1,10 +1,10 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
-export type BookLanguage = 'en' | 'ur' | 'other';
-export type TextDirection = 'ltr' | 'rtl';
+export type BookLanguage = 'en';
+export type TextDirection = 'ltr';
 export type BookFormat = 'pdf' | 'epub';
 export type AgeGroup = 'all' | '3-5' | '6-8' | '9-12' | 'teen' | 'adult';
-export type BookSourceType = 'r2_upload' | 'public_domain';
+export type BookSourceType = 'direct_url' | 'public_domain';
 export type ExternalProvider = 'gutendex' | 'openlibrary' | null;
 export type BookStatus = 'draft' | 'published' | 'archived';
 
@@ -27,8 +27,7 @@ export interface IBook extends Document {
     externalFileUrl?: string;
   };
   storage: {
-    fileKey?: string;
-    coverKey?: string;
+    fileUrl?: string;
     coverUrl?: string;
     fileSizeBytes?: number;
   };
@@ -72,13 +71,14 @@ const bookSchema = new Schema<IBook>(
     },
     language: {
       type: String,
-      enum: ['en', 'ur', 'other'],
+      enum: ['en'],
+      default: 'en',
       required: true,
       index: true,
     },
     textDirection: {
       type: String,
-      enum: ['ltr', 'rtl'],
+      enum: ['ltr'],
       default: 'ltr',
     },
     format: {
@@ -107,7 +107,7 @@ const bookSchema = new Schema<IBook>(
     },
     sourceType: {
       type: String,
-      enum: ['r2_upload', 'public_domain'],
+      enum: ['direct_url', 'public_domain'],
       required: true,
     },
     externalSource: {
@@ -120,8 +120,7 @@ const bookSchema = new Schema<IBook>(
       externalFileUrl: { type: String },
     },
     storage: {
-      fileKey: { type: String },
-      coverKey: { type: String },
+      fileUrl: { type: String },
       coverUrl: { type: String },
       fileSizeBytes: { type: Number },
     },
@@ -150,7 +149,7 @@ const bookSchema = new Schema<IBook>(
   },
 );
 
-// Override language_override so documents with language: 'ur' never fail MongoDB text-index stemming
+// Keep custom language_override so ISO code 'en' does not trigger unsupported stemmer errors
 bookSchema.index(
   { title: 'text', author: 'text', tags: 'text' },
   { language_override: 'textSearchLanguage' },

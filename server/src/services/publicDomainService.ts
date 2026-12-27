@@ -38,15 +38,12 @@ interface OpenLibraryDoc {
   first_sentence?: string[];
 }
 
-function mapLanguage(code?: string): { language: BookLanguage; textDirection: TextDirection } {
-  const normalized = (code || '').toLowerCase();
-  if (normalized === 'ur' || normalized === 'urd') {
-    return { language: 'ur', textDirection: 'rtl' };
-  }
-  if (normalized === 'en' || normalized === 'eng') {
-    return { language: 'en', textDirection: 'ltr' };
-  }
-  return { language: 'other', textDirection: 'ltr' };
+function isEnglishLanguageList(codes?: string[]): boolean {
+  if (!codes || codes.length === 0) return false;
+  return codes.some((code) => {
+    const normalized = code.toLowerCase();
+    return normalized === 'en' || normalized === 'eng';
+  });
 }
 
 function normalizeSubjectsToTags(items: string[] = []): string[] {
@@ -63,14 +60,14 @@ function normalizeSubjectsToTags(items: string[] = []): string[] {
 }
 
 export async function searchGutendex(query: string): Promise<PublicDomainSearchItem[]> {
-  const url = `https://gutendex.com/books?search=${encodeURIComponent(query)}`;
+  const url = `https://gutendex.com/books?languages=en&search=${encodeURIComponent(query)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) {
     throw new Error(`Gutendex returned HTTP ${res.status}`);
   }
 
   const json = (await res.json()) as { results?: GutendexBook[] };
-  const results = json.results || [];
+  const results = (json.results || []).filter((item) => isEnglishLanguageList(item.languages));
 
   return results.slice(0, 15).map((item) => {
     const epubUrl =
@@ -78,7 +75,6 @@ export async function searchGutendex(query: string): Promise<PublicDomainSearchI
       Object.entries(item.formats).find(([k]) => k.startsWith('application/epub'))?.[1];
     const pdfUrl = item.formats['application/pdf'];
     const coverUrl = item.formats['image/jpeg'];
-    const { language, textDirection } = mapLanguage(item.languages?.[0]);
     const author = item.authors?.map((a) => a.name).join(', ') || 'Unknown Author';
 
     const format: BookFormat = epubUrl ? 'epub' : 'pdf';
@@ -91,9 +87,9 @@ export async function searchGutendex(query: string): Promise<PublicDomainSearchI
       author,
       description:
         item.subjects?.slice(0, 3).join(' • ') ||
-        'Public domain work imported from Project Gutenberg via Gutendex.',
-      language,
-      textDirection,
+        'Public domain English work imported from Project Gutenberg via Gutendex.',
+      language: 'en',
+      textDirection: 'ltr',
       format,
       categories: ['fiction', 'classics'],
       tags: ['public-domain', ...normalizeSubjectsToTags(item.subjects)],
@@ -105,17 +101,18 @@ export async function searchGutendex(query: string): Promise<PublicDomainSearchI
 }
 
 export async function searchOpenLibrary(query: string): Promise<PublicDomainSearchItem[]> {
-  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=15`;
+  const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&language=eng&limit=15`;
   const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) {
     throw new Error(`Open Library returned HTTP ${res.status}`);
   }
 
   const json = (await res.json()) as { docs?: OpenLibraryDoc[] };
-  const docs = json.docs || [];
+  const docs = (json.docs || []).filter(
+    (doc) => !doc.language || isEnglishLanguageList(doc.language),
+  );
 
   return docs.map((doc) => {
-    const { language, textDirection } = mapLanguage(doc.language?.[0]);
     const author = doc.author_name?.join(', ') || 'Unknown Author';
     const coverUrl = doc.cover_i
       ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
@@ -133,9 +130,9 @@ export async function searchOpenLibrary(query: string): Promise<PublicDomainSear
       description:
         doc.first_sentence?.[0] ||
         doc.subject?.slice(0, 3).join(' • ') ||
-        'Catalog entry from Open Library.',
-      language,
-      textDirection,
+        'English catalog entry from Open Library.',
+      language: 'en',
+      textDirection: 'ltr',
       format: 'pdf',
       categories: ['classics'],
       tags: ['open-library', ...normalizeSubjectsToTags(doc.subject)],

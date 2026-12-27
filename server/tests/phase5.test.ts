@@ -60,7 +60,7 @@ beforeEach(async () => {
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    sourceType: 'r2_upload',
+    sourceType: 'direct_url',
     status: 'published',
   });
   bookId = book._id.toString();

@@ -8,8 +8,6 @@ interface BookListRowProps {
 }
 
 export function BookListRow({ book }: BookListRowProps) {
-  const isRtl = book.language === 'ur' || book.textDirection === 'rtl';
-  const langLabel = book.language === 'ur' ? 'Urdu (RTL)' : book.language === 'en' ? 'English' : 'Other';
   const isTtsReady = book.tags?.includes('tts-ready') || book.format === 'epub';
 
   return (
@@ -28,7 +26,7 @@ export function BookListRow({ book }: BookListRowProps) {
               {book.format}
             </span>
             <span className="rounded bg-subtle px-2 py-0.5 text-[10px] font-medium text-umber">
-              {langLabel}
+              English
             </span>
             {book.isKidsSafe && (
               <span className="rounded bg-amber/15 px-2 py-0.5 text-[10px] font-semibold text-amber">
@@ -43,21 +41,13 @@ export function BookListRow({ book }: BookListRowProps) {
             )}
           </div>
 
-          <div className="mt-2" dir={isRtl ? 'rtl' : 'ltr'} lang={isRtl ? 'ur' : undefined}>
-            <h3
-              className={`line-clamp-1 font-semibold text-ink transition group-hover:text-terracotta ${
-                isRtl ? 'font-urdu text-lg leading-[2.0]' : 'font-display text-lg leading-snug'
-              }`}
-            >
+          <div className="mt-2">
+            <h3 className="line-clamp-1 font-display text-lg font-semibold leading-snug text-ink transition group-hover:text-terracotta">
               {book.title}
             </h3>
             <p className="text-xs font-medium text-umber">{book.author}</p>
             {book.description && (
-              <p
-                className={`mt-1.5 line-clamp-2 text-xs text-umber ${
-                  isRtl ? 'font-urdu text-sm leading-[1.9]' : 'leading-relaxed'
-                }`}
-              >
+              <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-umber">
                 {book.description}
               </p>
             )}

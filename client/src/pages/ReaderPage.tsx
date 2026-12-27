@@ -133,11 +133,6 @@ export function ReaderPage() {
           setPercentage(data.libraryEntry.progress.percentage);
         }
 
-        if (data.book.language === 'ur' && !user?.preferences?.fontFamily) {
-          setFontFamily('nastaliq');
-          setLineHeight(2.2);
-        }
-
         setError(null);
       } catch (err) {
         if (offlineRecord && active) {
@@ -435,12 +430,11 @@ export function ReaderPage() {
         }
       />
 
-      {/* Main Reader Canvas or Local Sample Fallback when no R2 stream yet */}
+      {/* Main Reader Canvas or Local Sample Fallback when no stream URL yet */}
       {streamSource ? (
         session.book.format === 'epub' ? (
           <EpubReader
             source={streamSource}
-            book={session.book}
             readerTheme={readerTheme}
             fontSize={fontSize}
             lineHeight={lineHeight}
@@ -495,10 +489,10 @@ export function ReaderPage() {
           <div className="max-w-md rounded-3xl border border-border bg-surface p-8 text-center shadow-sm">
             <Sparkles className="mx-auto h-9 w-9 text-terracotta" />
             <h2 className="mt-4 font-display text-2xl font-semibold">
-              No R2 Book File Attached Yet
+              No Book File URL Attached Yet
             </h2>
             <p className="mt-2 text-sm text-umber">
-              This catalog entry doesn’t have a Cloudflare R2 binary yet. You can test the{' '}
+              This catalog entry doesn’t have a remote PDF/EPUB URL attached yet. You can test the{' '}
               {session.book.format.toUpperCase()} reader immediately by loading a local{' '}
               <code>.{session.book.format}</code> file from your computer:
             </p>

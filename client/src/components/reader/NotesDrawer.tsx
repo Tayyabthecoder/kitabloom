@@ -80,7 +80,7 @@ export function NotesDrawer({
             onChange={(e) => setNoteDraft(e.target.value)}
             placeholder={
               isAuthenticated
-                ? 'Write a study note or reflection...'
+                ? 'Write a note or reflection...'
                 : 'Sign in to save personal notes...'
             }
             className="mt-2 w-full rounded-xl border border-border bg-paper p-2.5 text-sm text-ink focus:border-terracotta focus:outline-none"

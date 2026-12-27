@@ -1,5 +1,5 @@
 export type ReaderTheme = 'light' | 'sepia' | 'dark';
-export type ReaderFontFamily = 'serif' | 'sans' | 'nastaliq';
+export type ReaderFontFamily = 'serif' | 'sans';
 
 export interface UserPreferences {
   readerTheme: ReaderTheme;
@@ -18,11 +18,11 @@ export interface User {
   createdAt?: string;
 }
 
-export type BookLanguage = 'en' | 'ur' | 'other';
-export type TextDirection = 'ltr' | 'rtl';
+export type BookLanguage = 'en';
+export type TextDirection = 'ltr';
 export type BookFormat = 'pdf' | 'epub';
 export type AgeGroup = 'all' | '3-5' | '6-8' | '9-12' | 'teen' | 'adult';
-export type BookSourceType = 'r2_upload' | 'public_domain';
+export type BookSourceType = 'direct_url' | 'public_domain';
 
 export interface Book {
   _id: string;
@@ -44,8 +44,7 @@ export interface Book {
     externalFileUrl?: string;
   };
   storage?: {
-    fileKey?: string;
-    coverKey?: string;
+    fileUrl?: string;
     coverUrl?: string;
     fileSizeBytes?: number;
   };
@@ -62,8 +61,6 @@ export interface Book {
 
 export interface BookShelves {
   trending: Book[];
-  urduClassics: Book[];
-  studyHub: Book[];
   kidsCorner: Book[];
   recentlyAdded: Book[];
 }

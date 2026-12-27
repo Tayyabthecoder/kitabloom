@@ -12,14 +12,14 @@ import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
 import { BookListRow } from '@/components/common/BookListRow';
 import { useKidsMode } from '@/context/KidsModeContext';
-import type { ApiEnvelope, Book, BookFormat, BookLanguage, BookSourceType, PaginationMeta } from '@/types';
+import type { ApiEnvelope, Book, BookFormat, BookSourceType, PaginationMeta } from '@/types';
 
 const CATEGORY_OPTIONS = [
   { label: 'All Categories', value: '' },
   { label: 'Fiction', value: 'fiction' },
-  { label: 'Urdu Literature', value: 'urdu-literature' },
-  { label: 'Textbooks & Notes', value: 'textbooks' },
+  { label: 'Classics', value: 'classics' },
   { label: 'Self-Help', value: 'self-help' },
+  { label: 'Philosophy', value: 'philosophy' },
   { label: 'Kids', value: 'kids' },
 ];
 
@@ -34,7 +34,6 @@ export function BrowsePage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const q = searchParams.get('q') || '';
-  const language = (searchParams.get('language') as BookLanguage | '') || '';
   const category = searchParams.get('category') || '';
   const format = (searchParams.get('format') as BookFormat | '') || '';
   const sourceType = (searchParams.get('sourceType') as BookSourceType | '') || '';
@@ -92,7 +91,6 @@ export function BrowsePage() {
       limit: 12,
     };
     if (q) params.q = q;
-    if (language) params.language = language;
     if (category) params.category = category;
     if (format) params.format = format;
     if (sourceType) params.sourceType = sourceType;
@@ -117,25 +115,24 @@ export function BrowsePage() {
     return () => {
       active = false;
     };
-  }, [q, language, category, format, sourceType, isKidsSafeParam, sort, page]);
+  }, [q, category, format, sourceType, isKidsSafeParam, sort, page]);
 
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string }> = [];
     if (q) chips.push({ key: 'q', label: `Search: "${q}"` });
-    if (language) chips.push({ key: 'language', label: `Language: ${language.toUpperCase()}` });
     if (category) chips.push({ key: 'category', label: `Category: ${category}` });
     if (format) chips.push({ key: 'format', label: `Format: ${format.toUpperCase()}` });
     if (sourceType) {
       chips.push({
         key: 'sourceType',
-        label: sourceType === 'public_domain' ? 'Public Domain' : 'Curated Uploads',
+        label: sourceType === 'public_domain' ? 'Public Domain' : 'Curated Library',
       });
     }
     if (isKidsSafeParam && !isKidsMode) {
       chips.push({ key: 'isKidsSafe', label: 'Kids Safe Only' });
     }
     return chips;
-  }, [q, language, category, format, sourceType, isKidsSafeParam, isKidsMode]);
+  }, [q, category, format, sourceType, isKidsSafeParam, isKidsMode]);
 
   const filterSidebarContent = (
     <div className="space-y-6">
@@ -152,31 +149,6 @@ export function BrowsePage() {
             placeholder="Title, author, tags..."
             className="w-full rounded-xl border border-border bg-paper py-2 pl-9 pr-3 text-sm text-ink focus:border-terracotta focus:outline-none"
           />
-        </div>
-      </div>
-
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-umber">Language</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {[
-            { label: 'All', value: '' },
-            { label: 'English', value: 'en' },
-            { label: 'Urdu (RTL)', value: 'ur' },
-            { label: 'Other', value: 'other' },
-          ].map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              onClick={() => updateParam('language', opt.value || null)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                language === opt.value
-                  ? 'border-terracotta bg-terracotta text-white'
-                  : 'border-border bg-paper text-ink hover:bg-subtle'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -230,7 +202,7 @@ export function BrowsePage() {
         <div className="mt-2 space-y-1.5">
           {[
             { label: 'All Sources', value: '' },
-            { label: 'Curated Uploads', value: 'r2_upload' },
+            { label: 'Curated Library', value: 'direct_url' },
             { label: 'Public Domain', value: 'public_domain' },
           ].map((opt) => (
             <button
@@ -279,8 +251,8 @@ export function BrowsePage() {
         <div>
           <h1 className="font-display text-3xl font-semibold text-ink">Browse Library</h1>
           <p className="mt-1 text-sm text-umber">
-            Explore {meta.total} curated books across English, Urdu (RTL), study guides &amp; kids
-            stories.
+            Explore {meta.total} curated English books across fiction, classics, self-help &amp;
+            kids stories.
           </p>
         </div>
 

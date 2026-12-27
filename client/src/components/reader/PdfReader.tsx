@@ -63,8 +63,6 @@ export function PdfReader({
   const [currentPage, setCurrentPage] = useState(Math.max(1, initialPage));
   const [pageInput, setPageInput] = useState(String(Math.max(1, initialPage)));
 
-  const isRtl = book.textDirection === 'rtl' || book.language === 'ur';
-
   // Load PDF document (streaming via rangeChunkSize when URL)
   useEffect(() => {
     let cancelled = false;
@@ -212,19 +210,19 @@ export function PdfReader({
     }
   }, [jumpToPage, totalPages, navigateToPage]);
 
-  // Keyboard navigation (RTL-aware)
+  // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowRight') {
-        navigateToPage(isRtl ? currentPage - 1 : currentPage + 1);
+        navigateToPage(currentPage + 1);
       } else if (e.key === 'ArrowLeft') {
-        navigateToPage(isRtl ? currentPage + 1 : currentPage - 1);
+        navigateToPage(currentPage - 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isRtl, currentPage, navigateToPage]);
+  }, [currentPage, navigateToPage]);
 
   return (
     <div
@@ -260,8 +258,8 @@ export function PdfReader({
       {/* Left / Right Pagination Buttons */}
       <button
         type="button"
-        onClick={() => navigateToPage(isRtl ? currentPage + 1 : currentPage - 1)}
-        aria-label={isRtl ? 'Next page' : 'Previous page'}
+        onClick={() => navigateToPage(currentPage - 1)}
+        aria-label="Previous page"
         className="fixed left-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/85 text-ink shadow-sm backdrop-blur hover:bg-surface sm:left-5"
       >
         <ChevronLeft className="h-5 w-5" />
@@ -269,8 +267,8 @@ export function PdfReader({
 
       <button
         type="button"
-        onClick={() => navigateToPage(isRtl ? currentPage - 1 : currentPage + 1)}
-        aria-label={isRtl ? 'Previous page' : 'Next page'}
+        onClick={() => navigateToPage(currentPage + 1)}
+        aria-label="Next page"
         className="fixed right-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface/85 text-ink shadow-sm backdrop-blur hover:bg-surface sm:right-5"
       >
         <ChevronRight className="h-5 w-5" />

@@ -11,9 +11,8 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { AdminGuard } from '@/components/admin/AdminGuard';
-import type { AgeGroup, ApiEnvelope, Book, BookFormat, BookLanguage, TextDirection } from '@/types';
+import type { AgeGroup, ApiEnvelope, Book, BookFormat } from '@/types';
 import { extractBookMetadata } from '@/utils/bookMetadataExtractor';
-import { uploadFileToR2 } from '@/utils/r2Upload';
 
 interface DuplicateMatch {
   _id: string;
@@ -32,8 +31,6 @@ function AdminBookFormContent() {
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [description, setDescription] = useState('');
-  const [language, setLanguage] = useState<BookLanguage>('en');
-  const [textDirection, setTextDirection] = useState<TextDirection>('ltr');
   const [format, setFormat] = useState<BookFormat>('pdf');
   const [categoriesInput, setCategoriesInput] = useState('fiction');
   const [tagsInput, setTagsInput] = useState('');
@@ -42,16 +39,15 @@ function AdminBookFormContent() {
   const [pageCount, setPageCount] = useState<string>('');
   const [status, setStatus] = useState<'published' | 'draft' | 'archived'>('published');
 
+  const [fileUrl, setFileUrl] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
   const [bookFile, setBookFile] = useState<File | null>(null);
-  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [existingStorage, setExistingStorage] = useState<Book['storage']>({});
 
   const [extracting, setExtracting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
-  const [bookProgress, setBookProgress] = useState<number>(0);
-  const [coverProgress, setCoverProgress] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,8 +60,6 @@ function AdminBookFormContent() {
         setTitle(b.title);
         setAuthor(b.author);
         setDescription(b.description || '');
-        setLanguage(b.language);
-        setTextDirection(b.textDirection);
         setFormat(b.format);
         setCategoriesInput(b.categories.join(', '));
         setTagsInput(b.tags.join(', '));
@@ -74,16 +68,12 @@ function AdminBookFormContent() {
         setPageCount(b.pageCount ? String(b.pageCount) : '');
         setStatus(b.status);
         setExistingStorage(b.storage || {});
+        setFileUrl(b.storage?.fileUrl || b.externalSource?.externalFileUrl || '');
+        setCoverUrl(b.storage?.coverUrl || '');
         if (b.storage?.coverUrl) setCoverPreviewUrl(b.storage.coverUrl);
       })
       .catch((err) => setError(getApiErrorMessage(err, 'Failed to load book')));
   }, [id]);
-
-  // Auto-sync RTL when Urdu is selected
-  const handleLanguageChange = (nextLang: BookLanguage) => {
-    setLanguage(nextLang);
-    setTextDirection(nextLang === 'ur' ? 'rtl' : 'ltr');
-  };
 
   // Debounced duplicate check
   useEffect(() => {
@@ -122,11 +112,9 @@ function AdminBookFormContent() {
       if (meta.title && !title.trim()) setTitle(meta.title);
       if (meta.author && !author.trim()) setAuthor(meta.author);
       if (meta.description && !description.trim()) setDescription(meta.description);
-      if (meta.language) handleLanguageChange(meta.language);
       if (meta.pageCount) setPageCount(String(meta.pageCount));
-      if (meta.coverFile) {
-        setCoverFile(meta.coverFile);
-        setCoverPreviewUrl(meta.coverPreviewUrl || null);
+      if (meta.coverPreviewUrl && !coverUrl.trim()) {
+        setCoverPreviewUrl(meta.coverPreviewUrl);
       }
     } catch (err) {
       setError(getApiErrorMessage(err, 'Failed to extract metadata from file'));
@@ -148,29 +136,15 @@ function AdminBookFormContent() {
     setSubmitting(true);
 
     try {
-      let nextStorage = { ...existingStorage };
-
-      if (bookFile) {
-        const uploadedBook = await uploadFileToR2({
-          kind: format,
-          file: bookFile,
-          onProgress: setBookProgress,
-        });
-        nextStorage.fileKey = uploadedBook.objectKey;
-        nextStorage.fileSizeBytes = uploadedBook.fileSizeBytes;
-      }
-
-      if (coverFile) {
-        const uploadedCover = await uploadFileToR2({
-          kind: 'cover',
-          file: coverFile,
-          onProgress: setCoverProgress,
-        });
-        nextStorage.coverKey = uploadedCover.objectKey;
-        if (uploadedCover.publicUrl) {
-          nextStorage.coverUrl = uploadedCover.publicUrl;
-        }
-      }
+      const nextStorage: NonNullable<Book['storage']> = {
+        ...(fileUrl.trim() ? { fileUrl: fileUrl.trim() } : {}),
+        ...(coverUrl.trim() ? { coverUrl: coverUrl.trim() } : {}),
+        ...(bookFile
+          ? { fileSizeBytes: bookFile.size }
+          : existingStorage?.fileSizeBytes
+            ? { fileSizeBytes: existingStorage.fileSizeBytes }
+            : {}),
+      };
 
       const categories = categoriesInput
         .split(',')
@@ -185,8 +159,8 @@ function AdminBookFormContent() {
         title: title.trim(),
         author: author.trim(),
         description: description.trim(),
-        language,
-        textDirection,
+        language: 'en' as const,
+        textDirection: 'ltr' as const,
         format,
         categories,
         tags,
@@ -194,7 +168,7 @@ function AdminBookFormContent() {
         ageGroup,
         pageCount: pageCount ? Number(pageCount) : undefined,
         status,
-        sourceType: 'r2_upload' as const,
+        sourceType: 'direct_url' as const,
         storage: nextStorage,
       };
 
@@ -223,10 +197,11 @@ function AdminBookFormContent() {
       </Link>
 
       <h1 className="font-display text-3xl font-semibold text-ink">
-        {isEditing ? 'Edit Book Metadata' : 'Upload Book to Cloudflare R2'}
+        {isEditing ? 'Edit Book Metadata' : 'Add New Book'}
       </h1>
       <p className="mt-1 text-sm text-umber">
-        Drop a PDF or EPUB to auto-extract cover &amp; page count and stream directly to R2.
+        Optionally drop a local PDF or EPUB to auto-extract metadata, and provide hosted book &amp;
+        cover URLs.
       </p>
 
       {duplicates.length > 0 && (
@@ -260,9 +235,9 @@ function AdminBookFormContent() {
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-6">
-        {/* Dropzone + Cover Preview */}
+        {/* Metadata Extractor Dropzone + Cover Preview */}
         <div className="grid gap-6 rounded-2xl border border-border bg-surface p-6 md:grid-cols-[1fr,200px]">
-          <div>
+          <div className="space-y-4">
             <label
               onDragOver={(e) => {
                 e.preventDefault();
@@ -270,7 +245,7 @@ function AdminBookFormContent() {
               }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
-              className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition ${
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition ${
                 dragOver
                   ? 'border-terracotta bg-terracotta/5'
                   : 'border-border bg-paper hover:border-terracotta/60'
@@ -293,33 +268,44 @@ function AdminBookFormContent() {
               <p className="mt-3 text-sm font-semibold text-ink">
                 {bookFile
                   ? bookFile.name
-                  : isEditing && existingStorage?.fileKey
-                    ? `Current file: ${existingStorage.fileKey.split('/').pop()}`
-                    : 'Drop PDF or EPUB here, or click to select'}
+                  : 'Drop a local PDF or EPUB to auto-extract metadata'}
               </p>
               <p className="mt-1 inline-flex items-center gap-1 text-xs text-umber">
                 <Sparkles className="h-3.5 w-3.5 text-amber" />
-                Auto-extracts cover image &amp; page count in browser
+                Auto-fills title, author &amp; page count in browser
               </p>
             </label>
 
-            {bookProgress > 0 && (
-              <div className="mt-3">
-                <div className="flex justify-between text-xs text-umber">
-                  <span>Book R2 Upload</span>
-                  <span>{bookProgress}%</span>
-                </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-subtle">
-                  <div
-                    className="h-full bg-terracotta transition-all"
-                    style={{ width: `${bookProgress}%` }}
-                  />
-                </div>
-              </div>
-            )}
+            <div>
+              <label className="block text-xs font-semibold text-ink">
+                Book File URL (.pdf or .epub)
+              </label>
+              <input
+                type="url"
+                value={fileUrl}
+                onChange={(e) => setFileUrl(e.target.value)}
+                placeholder="https://example.com/books/sample.epub"
+                className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-terracotta focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink">Cover Image URL</label>
+              <input
+                type="url"
+                value={coverUrl}
+                onChange={(e) => {
+                  const nextUrl = e.target.value;
+                  setCoverUrl(nextUrl);
+                  setCoverPreviewUrl(nextUrl.trim() || null);
+                }}
+                placeholder="https://example.com/covers/sample.jpg"
+                className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-terracotta focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center justify-center">
             <div className="flex aspect-[2/3] w-36 items-center justify-center overflow-hidden rounded-xl border border-border bg-paper">
               {coverPreviewUrl ? (
                 <img
@@ -331,24 +317,7 @@ function AdminBookFormContent() {
                 <ImagePlus className="h-7 w-7 text-umber" />
               )}
             </div>
-            <label className="mt-2.5 cursor-pointer text-xs font-semibold text-terracotta hover:underline">
-              {coverFile || coverPreviewUrl ? 'Replace cover' : 'Upload custom cover'}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    setCoverFile(f);
-                    setCoverPreviewUrl(URL.createObjectURL(f));
-                  }
-                }}
-              />
-            </label>
-            {coverProgress > 0 && (
-              <span className="mt-1 text-[11px] text-forest">Cover: {coverProgress}%</span>
-            )}
+            <span className="mt-2 text-xs text-umber">Cover Preview</span>
           </div>
         </div>
 
@@ -359,13 +328,10 @@ function AdminBookFormContent() {
             <input
               type="text"
               required
-              dir={textDirection}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Book title (English or اردو)"
-              className={`mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-terracotta focus:outline-none ${
-                language === 'ur' ? 'font-urdu text-base' : ''
-              }`}
+              placeholder="English book title"
+              className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-terracotta focus:outline-none"
             />
           </div>
 
@@ -393,36 +359,10 @@ function AdminBookFormContent() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-ink">Language *</label>
-            <select
-              value={language}
-              onChange={(e) => handleLanguageChange(e.target.value as BookLanguage)}
-              className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink"
-            >
-              <option value="en">English (en)</option>
-              <option value="ur">Urdu (ur — Auto RTL)</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-ink">Text Direction</label>
-            <select
-              value={textDirection}
-              onChange={(e) => setTextDirection(e.target.value as TextDirection)}
-              className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink"
-            >
-              <option value="ltr">Left-to-Right (LTR)</option>
-              <option value="rtl">Right-to-Left (RTL)</option>
-            </select>
-          </div>
-
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-ink">Synopsis / Description</label>
             <textarea
               rows={3}
-              dir={textDirection}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Short summary for readers..."
@@ -438,7 +378,7 @@ function AdminBookFormContent() {
               type="text"
               value={categoriesInput}
               onChange={(e) => setCategoriesInput(e.target.value)}
-              placeholder="fiction, urdu-literature, textbooks, kids"
+              placeholder="fiction, classics, self-help, kids"
               className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink"
             />
           </div>
@@ -449,7 +389,7 @@ function AdminBookFormContent() {
               type="text"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="classics, fsc, tts-ready"
+              placeholder="classics, romance, tts-ready"
               className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink"
             />
           </div>

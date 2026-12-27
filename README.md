@@ -5,33 +5,31 @@
 <h1 align="center">Kitabloom</h1>
 
 <p align="center">
-  <strong>A free, multi-language e-library web application where stories and knowledge bloom.</strong><br />
-  Built for English &amp; Urdu (RTL) readers, students, and young learners.
+  <strong>A free English e-library web application where stories and knowledge bloom.</strong><br />
+  Built for fiction lovers, self-help readers, and young learners.
 </p>
 
 ---
 
 ## Overview
 
-**Kitabloom** is a free online e-library built on the **MERN stack** with **Cloudflare R2** object storage and **Progressive Web App (PWA)** offline reading support. It brings together English literature, Urdu & regional classics (with authentic RTL and Nastaliq typography), student textbooks/notes, and a safe Kids Corner in one distraction-free reading platform.
-
-> **Project Status:** Brand identity, UI/UX system, and technical architecture are finalized. Core application implementation is starting next.
+**Kitabloom** is a free online English e-library built on the **MERN stack** with **Progressive Web App (PWA)** offline reading support. It brings together English literary classics, fiction, self-help titles, and a safe Kids Corner in one distraction-free reading platform.
 
 ---
 
-## Planned Core Features
+## Core Features
 
-- **Hybrid Book Catalog:** Combines curated Public Domain APIs (*Gutendex* / *Open Library*) with Admin-uploaded PDF & EPUB books stored on Cloudflare R2.
+- **Hybrid English Book Catalog:** Combines curated English Public Domain APIs (*Gutendex* / *Open Library*) with Admin-curated PDF & EPUB links (`direct_url`).
 - **Built-in Web Reader (PDF & EPUB):**
   - **Light**, **Sepia**, and **Dark** reading modes.
-  - **Urdu & RTL Support:** Automatic right-to-left layout and `Noto Nastaliq Urdu` typography with proper line spacing.
-  - **Study Tools:** Text highlighting, personal notes, page bookmarks, font/zoom controls, and cross-device reading progress sync.
-  - **Read-Aloud (Text-to-Speech):** Browser-native speech synthesis for EPUB books and kids stories with speed controls.
-- **Frictionless Discovery & 2-Page Preview:** Curated home shelves, filterable Browse page (Grid & List views), and a live **2-page guest preview** inside the reader before a free account sign-up wall (Email/Password or Google OAuth).
+  - **Reading Tools:** Text highlighting, personal notes, page bookmarks, font/zoom controls, and cross-device reading progress sync.
+  - **Read-Aloud (Text-to-Speech):** Browser-native English speech synthesis (`en-US`) with speed controls.
+  - **Local File Preview Fallback:** Open local `.pdf` or `.epub` files directly in the browser reader when no remote URL is attached.
+- **Frictionless Discovery & 2-Page Preview:** Curated home shelves (*Trending*, *Recently Added*, *Kids Corner*), filterable Browse page (Grid & List views), and a live **2-page guest preview** inside the reader before a free account sign-up wall (Email/Password or Google OAuth).
 - **Personal Library:** Built-in shelves (`Currently Reading`, `Want to Read`, `Favorites`, `Completed`) plus a centralized Bookmarks & Notes dashboard.
 - **Kids Corner (Safe Mode):** Dedicated child-friendly section with age filters and an optional parent PIN lock.
 - **Offline PWA Reading:** Save books locally in browser `IndexedDB` and sync reading progress automatically when back online.
-- **Admin Dashboard:** Direct-to-R2 drag-and-drop uploads with automatic cover/page-count extraction, duplicate book warnings, public-domain importer, and a user-report moderation queue.
+- **Admin Dashboard:** Local PDF/EPUB metadata extraction (title, author, page count, cover preview), direct file/cover URL entry, duplicate book warnings, English public-domain importer, and a user-report moderation queue.
 
 ---
 
@@ -42,7 +40,6 @@
 | **Frontend** | React, TypeScript, Vite, Tailwind CSS, `pdfjs-dist`, `epubjs`, `vite-plugin-pwa` (`idb`) |
 | **Backend** | Node.js, Express.js, TypeScript, Zod, JWT + Google OAuth (`google-auth-library`) |
 | **Database** | MongoDB Atlas (Mongoose ODM) |
-| **File Storage** | Cloudflare R2 (S3-compatible presigned uploads & direct range streaming) |
 | **Hosting** | Vercel (SPA + Express Serverless API) |
 
 ---
@@ -52,6 +49,9 @@
 ```text
 kitabloom/
 ├── brand/        # Official Kitabloom logo lockups, SVG icons, and brand guidelines
+├── client/       # React + Vite + Tailwind PWA frontend
+├── docs/         # Project documentation (PRD, SRS, UI/UX, Architecture, Dev Guide)
+├── server/       # Express + TypeScript REST API & Vitest suite
 ├── .gitignore    # Git ignore rules
 ├── LICENSE       # Apache License 2.0
 ├── NOTICE        # Kitabloom trademark & brand asset notice

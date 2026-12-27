@@ -130,7 +130,7 @@ export function LibraryPage() {
           </h1>
           <p className="mt-2 text-sm text-umber">
             Sign in for free to keep track of books you’re reading, save favorites, and sync
-            highlights and study notes across devices.
+            highlights and reading notes across devices.
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <button

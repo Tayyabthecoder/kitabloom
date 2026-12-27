@@ -13,8 +13,6 @@ export default defineConfig({
         'kitabloom-app-icon.svg',
         'icons/icon-192x192.svg',
         'icons/icon-512x512.svg',
-        'fonts/noto-nastaliq-urdu-400.woff2',
-        'fonts/noto-nastaliq-urdu-700.woff2',
       ],
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

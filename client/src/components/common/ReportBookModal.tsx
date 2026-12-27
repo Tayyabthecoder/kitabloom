@@ -13,7 +13,7 @@ interface ReportBookModalProps {
 
 const REASONS: Array<{ value: ReportReason; label: string }> = [
   { value: 'broken_file', label: 'Broken or unreadable file' },
-  { value: 'wrong_metadata', label: 'Wrong title, author, or language tag' },
+  { value: 'wrong_metadata', label: 'Wrong title, author, or book metadata' },
   { value: 'copyright_issue', label: 'Copyright concern' },
   { value: 'inappropriate_content', label: 'Inappropriate content' },
 ];

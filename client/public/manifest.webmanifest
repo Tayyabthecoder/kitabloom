@@ -1,7 +1,7 @@
 {
   "name": "Kitabloom — Free E-Library",
   "short_name": "Kitabloom",
-  "description": "Free multi-language e-library for English, Urdu (RTL), textbooks, and kids stories.",
+  "description": "Free English e-library for fiction, classics, self-help, and kids stories.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FAF7F2",

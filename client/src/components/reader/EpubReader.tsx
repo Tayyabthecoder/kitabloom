@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ePub, { Book as EpubBook, NavItem, Rendition } from 'epubjs';
 import { ChevronLeft, ChevronRight, Highlighter, List, Loader2, X } from 'lucide-react';
-import type { Book, BookAnnotation, HighlightColor, ReaderFontFamily, ReaderTheme } from '@/types';
+import type { BookAnnotation, HighlightColor, ReaderFontFamily, ReaderTheme } from '@/types';
 
 interface EpubReaderProps {
   source: string | ArrayBuffer;
-  book: Book;
   readerTheme: ReaderTheme;
   fontSize: number;
   lineHeight: number;
@@ -46,7 +45,6 @@ const HIGHLIGHT_FILL: Record<HighlightColor, string> = {
 
 export function EpubReader({
   source,
-  book,
   readerTheme,
   fontSize,
   lineHeight,
@@ -77,50 +75,36 @@ export function EpubReader({
   } | null>(null);
   const [noteInput, setNoteInput] = useState('');
 
-  const isRtl = book.textDirection === 'rtl' || book.language === 'ur';
-
   const applyThemeStyles = useCallback(
     (rendition: Rendition) => {
       const palette = READER_THEME_STYLES[readerTheme];
-      const effectiveFont = isRtl && fontFamily === 'serif' ? 'nastaliq' : fontFamily;
       const fontStack =
-        effectiveFont === 'nastaliq'
-          ? "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', Tahoma, serif"
-          : effectiveFont === 'sans'
-            ? "'Plus Jakarta Sans', Inter, system-ui, sans-serif"
-            : "'Lora', Georgia, serif";
-
-      const effectiveLineHeight = effectiveFont === 'nastaliq' ? Math.max(2.1, lineHeight) : lineHeight;
-      const origin = window.location.origin;
+        fontFamily === 'sans'
+          ? "'Plus Jakarta Sans', Inter, system-ui, sans-serif"
+          : "'Lora', Georgia, serif";
 
       rendition.themes.default({
-        '@font-face': {
-          'font-family': "'Noto Nastaliq Urdu'",
-          src: `url('${origin}/fonts/noto-nastaliq-urdu-400.woff2') format('woff2')`,
-          'font-weight': '400',
-          'font-style': 'normal',
-        },
         html: {
-          direction: isRtl ? 'rtl' : 'ltr',
+          direction: 'ltr',
         },
         body: {
           background: `${palette.bg} !important`,
           color: `${palette.color} !important`,
           'font-family': `${fontStack} !important`,
           'font-size': `${fontSize}px !important`,
-          'line-height': `${effectiveLineHeight} !important`,
-          direction: `${isRtl ? 'rtl' : 'ltr'} !important`,
+          'line-height': `${lineHeight} !important`,
+          direction: 'ltr !important',
           margin: '0 auto !important',
           padding: '16px 20px !important',
           'max-width': '72ch !important',
         },
         'p, li, div, span': {
           color: `${palette.color} !important`,
-          'line-height': `${effectiveLineHeight} !important`,
+          'line-height': `${lineHeight} !important`,
         },
       });
     },
-    [readerTheme, fontSize, lineHeight, fontFamily, isRtl],
+    [readerTheme, fontSize, lineHeight, fontFamily],
   );
 
   useEffect(() => {
@@ -292,21 +276,19 @@ export function EpubReader({
     void renditionRef.current?.prev();
   }, []);
 
-  // Keyboard Arrow navigation (auto-inverted for RTL)
+  // Keyboard Arrow navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowRight') {
-        if (isRtl) goPrev();
-        else goNext();
+        goNext();
       } else if (e.key === 'ArrowLeft') {
-        if (isRtl) goNext();
-        else goPrev();
+        goPrev();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isRtl, goNext, goPrev]);
+  }, [goNext, goPrev]);
 
   const handleHighlightAction = async (color: HighlightColor) => {
     if (!selectionPopover) return;
@@ -357,8 +339,8 @@ export function EpubReader({
         {/* Previous / Next Edge Buttons */}
         <button
           type="button"
-          onClick={isRtl ? goNext : goPrev}
-          aria-label={isRtl ? 'Next page' : 'Previous page'}
+          onClick={goPrev}
+          aria-label="Previous page"
           className="absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-surface/80 text-ink shadow-sm backdrop-blur transition hover:bg-surface dark:border-white/10 sm:left-4"
         >
           <ChevronLeft className="h-5 w-5" />
@@ -366,8 +348,8 @@ export function EpubReader({
 
         <button
           type="button"
-          onClick={isRtl ? goPrev : goNext}
-          aria-label={isRtl ? 'Previous page' : 'Next page'}
+          onClick={goNext}
+          aria-label="Next page"
           className="absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-surface/80 text-ink shadow-sm backdrop-blur transition hover:bg-surface dark:border-white/10 sm:right-4"
         >
           <ChevronRight className="h-5 w-5" />

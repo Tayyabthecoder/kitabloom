@@ -20,7 +20,6 @@ const config: Config = {
         display: ['Fraunces', 'Georgia', 'serif'],
         sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
         serif: ['Lora', 'Georgia', 'serif'],
-        urdu: ['Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Tahoma', 'sans-serif'],
       },
     },
   },

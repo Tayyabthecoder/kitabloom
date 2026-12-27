@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type TtsSpeed = 0.75 | 1 | 1.25 | 1.5;
 
 interface UseTextToSpeechOptions {
-  language?: 'en' | 'ur' | 'other';
+  language?: 'en';
   onChunkStart?: (chunkText: string, index: number) => void;
   onFinish?: () => void;
 }
@@ -11,12 +11,11 @@ interface UseTextToSpeechOptions {
 function splitIntoChunks(text: string): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
-  const rawSentences = cleaned.match(/[^.!؟۔?\n]+[.!؟۔?\n]*/g) || [cleaned];
+  const rawSentences = cleaned.match(/[^.!?\n]+[.!?\n]*/g) || [cleaned];
   return rawSentences.map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
 export function useTextToSpeech({
-  language = 'en',
   onChunkStart,
   onFinish,
 }: UseTextToSpeechOptions = {}) {
@@ -76,7 +75,7 @@ export function useTextToSpeech({
       onChunkStart?.(chunk, idx);
 
       const utterance = new SpeechSynthesisUtterance(chunk);
-      utterance.lang = language === 'ur' ? 'ur-PK' : 'en-US';
+      utterance.lang = 'en-US';
       utterance.rate = speedRef.current;
 
       utterance.onend = () => {
@@ -94,7 +93,7 @@ export function useTextToSpeech({
 
       window.speechSynthesis.speak(utterance);
     },
-    [isSupported, language, onChunkStart, onFinish],
+    [isSupported, onChunkStart, onFinish],
   );
 
   const speak = useCallback(

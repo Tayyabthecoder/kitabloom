@@ -98,16 +98,23 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
       .send({
         readerTheme: 'sepia',
         fontSize: 22,
-        fontFamily: 'nastaliq',
-        lineHeight: 2.2,
+        fontFamily: 'serif',
+        lineHeight: 1.9,
       });
     expect(prefRes.status).toBe(200);
     expect(prefRes.body.data.user.preferences).toEqual({
       readerTheme: 'sepia',
       fontSize: 22,
-      fontFamily: 'nastaliq',
-      lineHeight: 2.2,
+      fontFamily: 'serif',
+      lineHeight: 1.9,
     });
+
+    // Rejects non-English font family
+    const badFontRes = await request(app)
+      .patch('/api/v1/auth/preferences')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ fontFamily: 'nastaliq' });
+    expect(badFontRes.status).toBe(400);
 
     // 5. Refresh rotates token and revokes old one
     const refreshRes = await request(app)
@@ -162,7 +169,7 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
     expect(res.body.data.accessToken).toBeTruthy();
   });
 
-  it('seeds admin & books and serves catalog search, filters, shelves, and detail', async () => {
+  it('seeds admin & English books and serves catalog search, filters, shelves, and detail', async () => {
     const seedResult = await seedDatabase();
     expect(seedResult.booksSeeded).toBe(8);
 
@@ -174,23 +181,25 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
       language: 'en',
       textDirection: 'ltr',
       format: 'pdf',
-      sourceType: 'r2_upload',
+      sourceType: 'direct_url',
       status: 'draft',
     });
 
-    // 1. All published books
+    // 1. All published books (English only)
     const listRes = await request(app).get('/api/v1/books');
     expect(listRes.status).toBe(200);
     expect(listRes.body.data).toHaveLength(8);
     expect(listRes.body.meta.total).toBe(8);
+    expect(
+      listRes.body.data.every(
+        (b: { language: string; textDirection: string }) =>
+          b.language === 'en' && b.textDirection === 'ltr',
+      ),
+    ).toBe(true);
 
-    // 2. Filter by Urdu language & RTL
+    // 2. Non-English language filter is rejected
     const urRes = await request(app).get('/api/v1/books?language=ur');
-    expect(urRes.status).toBe(200);
-    expect(urRes.body.data).toHaveLength(3);
-    expect(urRes.body.data.every((b: { textDirection: string }) => b.textDirection === 'rtl')).toBe(
-      true,
-    );
+    expect(urRes.status).toBe(400);
 
     // 3. Filter Kids Safe
     const kidsRes = await request(app).get('/api/v1/books?isKidsSafe=true');
@@ -198,28 +207,29 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
     expect(kidsRes.body.data.every((b: { isKidsSafe: boolean }) => b.isKidsSafe)).toBe(true);
 
     // 4. Smart search by partial title / author / tag
-    const searchRes = await request(app).get('/api/v1/books?q=Ghalib');
+    const searchRes = await request(app).get('/api/v1/books?q=Austen');
     expect(searchRes.status).toBe(200);
     expect(searchRes.body.data).toHaveLength(1);
-    expect(searchRes.body.data[0].slug).toBe('diwan-e-ghalib-urdu');
+    expect(searchRes.body.data[0].slug).toBe('pride-and-prejudice');
 
-    // 5. Shelves endpoint
+    // 5. Shelves endpoint (no studyHub or urduClassics)
     const shelvesRes = await request(app).get('/api/v1/books/shelves');
     expect(shelvesRes.status).toBe(200);
     expect(shelvesRes.body.data.trending.length).toBeGreaterThan(0);
-    expect(shelvesRes.body.data.urduClassics).toHaveLength(3);
-    expect(shelvesRes.body.data.studyHub).toHaveLength(2);
     expect(shelvesRes.body.data.kidsCorner.length).toBeGreaterThan(0);
+    expect(shelvesRes.body.data.recentlyAdded.length).toBeGreaterThan(0);
+    expect(shelvesRes.body.data.studyHub).toBeUndefined();
+    expect(shelvesRes.body.data.urduClassics).toBeUndefined();
 
     // 6. Get book by slug and by ID
-    const bySlug = await request(app).get('/api/v1/books/diwan-e-ghalib-urdu');
+    const bySlug = await request(app).get('/api/v1/books/pride-and-prejudice');
     expect(bySlug.status).toBe(200);
-    expect(bySlug.body.data.language).toBe('ur');
+    expect(bySlug.body.data.language).toBe('en');
 
     const bookId = bySlug.body.data._id as string;
     const byId = await request(app).get(`/api/v1/books/${bookId}`);
     expect(byId.status).toBe(200);
-    expect(byId.body.data.slug).toBe('diwan-e-ghalib-urdu');
+    expect(byId.body.data.slug).toBe('pride-and-prejudice');
 
     // Draft book returns 404
     const draftRes = await request(app).get('/api/v1/books/unpublished-draft-book');

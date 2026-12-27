@@ -9,8 +9,6 @@ interface BookCardProps {
 }
 
 export function BookCard({ book, kidsAccent = false }: BookCardProps) {
-  const isRtl = book.language === 'ur' || book.textDirection === 'rtl';
-  const langLabel = book.language === 'ur' ? 'UR' : book.language === 'en' ? 'EN' : 'OTHER';
   const isTtsReady = book.tags?.includes('tts-ready') || book.format === 'epub';
 
   return (
@@ -26,7 +24,7 @@ export function BookCard({ book, kidsAccent = false }: BookCardProps) {
         {/* Top-left Language / Kids Pill */}
         <div className="absolute left-2 top-2 flex items-center gap-1">
           <span className="rounded-md bg-ink/80 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-paper backdrop-blur-sm">
-            {book.isKidsSafe && kidsAccent ? 'KIDS' : langLabel}
+            {book.isKidsSafe && kidsAccent ? 'KIDS' : 'EN'}
           </span>
           {book.isKidsSafe && !kidsAccent && (
             <span className="rounded-md bg-amber px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
@@ -42,12 +40,8 @@ export function BookCard({ book, kidsAccent = false }: BookCardProps) {
       </div>
 
       <div className="mt-3 flex flex-1 flex-col justify-between gap-2">
-        <div dir={isRtl ? 'rtl' : 'ltr'} lang={isRtl ? 'ur' : undefined}>
-          <h3
-            className={`line-clamp-2 font-semibold text-ink transition group-hover:text-terracotta ${
-              isRtl ? 'font-urdu text-base leading-[2.0]' : 'font-display text-[15px] leading-snug'
-            }`}
-          >
+        <div>
+          <h3 className="line-clamp-2 font-display text-[15px] font-semibold leading-snug text-ink transition group-hover:text-terracotta">
             {book.title}
           </h3>
           <p className="mt-1 truncate text-xs text-umber">{book.author}</p>
