@@ -3,6 +3,18 @@ import type { ApiEnvelope } from '@/types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
+export function resolveStreamUrl(streamUrl: string | null): string | null {
+  if (!streamUrl) return null;
+  if (streamUrl.startsWith('http://') || streamUrl.startsWith('https://')) {
+    return streamUrl;
+  }
+  if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
+    const apiOrigin = new URL(API_BASE_URL).origin;
+    return `${apiOrigin}${streamUrl.startsWith('/') ? '' : '/'}${streamUrl}`;
+  }
+  return streamUrl;
+}
+
 let accessTokenMemory: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 let sessionExpiredHandler: (() => void) | null = null;

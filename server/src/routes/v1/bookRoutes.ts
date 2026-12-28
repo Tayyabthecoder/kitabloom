@@ -5,7 +5,7 @@ import {
   listBooks,
   listBooksQuerySchema,
 } from '../../controllers/bookController';
-import { getPreviewSession, getReadSession } from '../../controllers/readerController';
+import { getPreviewSession, getReadSession, streamBookFile } from '../../controllers/readerController';
 import { createBookReport, createReportSchema } from '../../controllers/reportController';
 import {
   deleteOwnBookReview,
@@ -25,6 +25,7 @@ router.get('/shelves', getBookShelves);
 
 router.get('/:id/preview-session', getPreviewSession);
 router.get('/:id/read-session', requireAuth, getReadSession);
+router.get('/:id/file.:ext', streamBookFile);
 
 router.get(
   '/:bookId/reviews',

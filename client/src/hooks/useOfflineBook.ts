@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiClient, getApiErrorMessage } from '@/api/client';
+import { apiClient, getApiErrorMessage, resolveStreamUrl } from '@/api/client';
 import {
   getOfflineBook,
   removeOfflineBook,
@@ -37,7 +37,7 @@ export function useOfflineBook(bookId?: string) {
       const sessionRes = await apiClient.get<ApiEnvelope<ReaderSessionData>>(
         `/books/${book._id}/read-session`,
       );
-      const streamUrl = sessionRes.data.data.streamUrl;
+      const streamUrl = resolveStreamUrl(sessionRes.data.data.streamUrl);
       if (!streamUrl) {
         throw new Error('This book does not have a downloadable file yet.');
       }

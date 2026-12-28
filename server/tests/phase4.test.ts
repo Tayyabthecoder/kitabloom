@@ -71,13 +71,13 @@ beforeEach(async () => {
 
 describe('Phase 4 API — Reader Sessions, Library Shelves, Progress & Annotations', () => {
   it('returns public preview-session (maxPreviewPages: 2) and requires auth for read-session', async () => {
+    const expectedStreamPath = `/api/v1/books/${bookId}/file.epub`;
+
     const previewRes = await request(app).get(`/api/v1/books/${bookId}/preview-session`);
     expect(previewRes.status).toBe(200);
     expect(previewRes.body.data.isPreview).toBe(true);
     expect(previewRes.body.data.maxPreviewPages).toBe(2);
-    expect(previewRes.body.data.streamUrl).toBe(
-      'https://example.com/books/pride-and-prejudice.epub',
-    );
+    expect(previewRes.body.data.streamUrl).toBe(expectedStreamPath);
 
     const unauthRead = await request(app).get(`/api/v1/books/${bookId}/read-session`);
     expect(unauthRead.status).toBe(401);
@@ -87,13 +87,52 @@ describe('Phase 4 API — Reader Sessions, Library Shelves, Progress & Annotatio
       .set('Authorization', `Bearer ${userToken}`);
     expect(readRes.status).toBe(200);
     expect(readRes.body.data.isPreview).toBe(false);
-    expect(readRes.body.data.streamUrl).toBe(
-      'https://example.com/books/pride-and-prejudice.epub',
-    );
+    expect(readRes.body.data.streamUrl).toBe(expectedStreamPath);
     expect(readRes.body.data.annotations).toEqual([]);
 
     const updatedBook = await Book.findById(bookId).lean();
     expect(updatedBook?.stats.readsCount).toBe(1);
+  });
+
+  it('streams book bytes via /file.:ext proxy and blocks unsafe SSRF URLs', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('EPUB-CHUNK', {
+        status: 206,
+        headers: {
+          'Content-Type': 'application/epub+zip',
+          'Content-Range': 'bytes 0-9/100',
+          'Accept-Ranges': 'bytes',
+        },
+      }),
+    );
+
+    const streamRes = await request(app)
+      .get(`/api/v1/books/${bookId}/file.epub`)
+      .set('Range', 'bytes=0-9');
+
+    expect(streamRes.status).toBe(206);
+    expect(streamRes.headers['content-range']).toBe('bytes 0-9/100');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://example.com/books/pride-and-prejudice.epub',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Range: 'bytes=0-9' }),
+      }),
+    );
+
+    const ssrfBook = await Book.create({
+      title: 'Unsafe Localhost Book',
+      slug: 'unsafe-localhost-book',
+      author: 'Test',
+      language: 'en',
+      textDirection: 'ltr',
+      format: 'pdf',
+      sourceType: 'direct_url',
+      storage: { fileUrl: 'http://127.0.0.1:8080/internal.pdf' },
+      status: 'published',
+    });
+
+    const blockedRes = await request(app).get(`/api/v1/books/${ssrfBook._id.toString()}/file.pdf`);
+    expect(blockedRes.status).toBe(400);
   });
 
   it('manages library shelves and persists reading progress', async () => {

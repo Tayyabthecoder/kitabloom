@@ -117,7 +117,10 @@ export function EpubReader({
     visitedScreensRef.current = [];
     renderedHighlightIdsRef.current.clear();
 
-    const instance = ePub(source);
+    const instance = ePub(
+      source,
+      typeof source === 'string' ? { openAs: 'epub' } : undefined,
+    );
     epubRef.current = instance;
 
     const rendition = instance.renderTo(container, {
