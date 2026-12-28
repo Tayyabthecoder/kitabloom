@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileUp, Lock, LogIn, Sparkles, UserPlus } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { apiClient, getApiErrorMessage } from '@/api/client';
+import { apiClient, getApiErrorMessage, resolveStreamUrl } from '@/api/client';
 import { EpubReader } from '@/components/reader/EpubReader';
 import { NotesDrawer } from '@/components/reader/NotesDrawer';
 import { PdfReader } from '@/components/reader/PdfReader';
@@ -356,7 +356,7 @@ export function ReaderPage() {
     );
   }
 
-  const streamSource = localFileBuffer || session.streamUrl;
+  const streamSource = localFileBuffer || resolveStreamUrl(session.streamUrl);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden">

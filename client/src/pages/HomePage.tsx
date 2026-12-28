@@ -4,16 +4,25 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
 import { BookCover } from '@/components/common/BookCover';
+import { BOOK_CATEGORIES } from '@/constants/categories';
 import { useAuth } from '@/context/AuthContext';
 import { useKidsMode } from '@/context/KidsModeContext';
 import type { ApiEnvelope, Book, BookShelves, UserLibraryEntry } from '@/types';
 
-const QUICK_CHIPS = [
-  { label: 'Fiction', to: '/browse?category=fiction' },
-  { label: 'Classics', to: '/browse?category=classics' },
-  { label: 'Self-Help', to: '/browse?category=self-help' },
-  { label: 'Kids Stories', to: '/browse?isKidsSafe=true' },
-];
+const FEATURED_HERO_SLUGS = new Set([
+  'fiction',
+  'science-mathematics',
+  'technology-computer-science',
+  'psychology-philosophy',
+  'children-young-adult',
+]);
+
+interface CategoryCountItem {
+  value: string;
+  label: string;
+  emoji: string;
+  count: number;
+}
 
 interface ShelfSectionProps {
   title: string;
@@ -63,6 +72,9 @@ export function HomePage() {
   const { user, isAuthenticated, openAuthModal } = useAuth();
   const { isKidsMode } = useKidsMode();
   const [shelves, setShelves] = useState<BookShelves | null>(null);
+  const [categoryCounts, setCategoryCounts] = useState<CategoryCountItem[]>(
+    BOOK_CATEGORIES.map((c) => ({ value: c.value, label: c.label, emoji: c.emoji, count: 0 })),
+  );
   const [continueReading, setContinueReading] = useState<UserLibraryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,13 +95,17 @@ export function HomePage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    apiClient
-      .get<ApiEnvelope<BookShelves>>('/books/shelves')
-      .then((res) => {
-        if (active) {
-          setShelves(res.data.data);
-          setError(null);
+    Promise.all([
+      apiClient.get<ApiEnvelope<BookShelves>>('/books/shelves'),
+      apiClient.get<ApiEnvelope<CategoryCountItem[]>>('/books/categories').catch(() => null),
+    ])
+      .then(([shelvesRes, categoriesRes]) => {
+        if (!active) return;
+        setShelves(shelvesRes.data.data);
+        if (categoriesRes?.data?.data) {
+          setCategoryCounts(categoriesRes.data.data);
         }
+        setError(null);
       })
       .catch((err) => {
         if (active) setError(getApiErrorMessage(err, 'Could not load library shelves'));
@@ -156,15 +172,23 @@ export function HomePage() {
           {/* Quick Jump Category Chips */}
           {!isKidsMode && (
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              {QUICK_CHIPS.map((chip) => (
+              {BOOK_CATEGORIES.filter((cat) => FEATURED_HERO_SLUGS.has(cat.value)).map((cat) => (
                 <Link
-                  key={chip.label}
-                  to={chip.to}
-                  className="rounded-full border border-border bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition hover:border-terracotta hover:text-terracotta"
+                  key={cat.value}
+                  to={`/browse?category=${cat.value}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-terracotta hover:text-terracotta"
                 >
-                  {chip.label}
+                  <span aria-hidden="true">{cat.emoji}</span>
+                  <span>{cat.label}</span>
                 </Link>
               ))}
+              <a
+                href="#explore-categories"
+                className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-3 py-1.5 text-xs font-medium text-umber transition hover:border-terracotta hover:text-terracotta"
+              >
+                All 14 categories
+                <ArrowRight className="h-3 w-3" />
+              </a>
             </div>
           )}
         </div>
@@ -311,6 +335,53 @@ export function HomePage() {
             books={shelves.kidsCorner}
             kidsAccent
           />
+
+          {!isKidsMode && (
+            <section id="explore-categories" className="py-8">
+              <div className="mb-5 flex items-end justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-ink">
+                    Explore by Category
+                  </h2>
+                  <p className="mt-1 text-sm text-umber">
+                    Browse all 14 curated English subject shelves
+                  </p>
+                </div>
+                <Link
+                  to="/browse"
+                  className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-terracotta transition hover:gap-2"
+                >
+                  Browse all
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {categoryCounts.map((cat) => (
+                  <Link
+                    key={cat.value}
+                    to={`/browse?category=${encodeURIComponent(cat.value)}`}
+                    className="group flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 transition hover:border-terracotta/60 hover:shadow-sm"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-lg"
+                    >
+                      {cat.emoji}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="line-clamp-1 text-xs font-semibold text-ink transition group-hover:text-terracotta">
+                        {cat.label}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-umber">
+                        {cat.count} {cat.count === 1 ? 'book' : 'books'}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

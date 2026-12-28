@@ -1,3 +1,5 @@
+import type { BookCategory } from '@/constants/categories';
+
 export type ReaderTheme = 'light' | 'sepia' | 'dark';
 export type ReaderFontFamily = 'serif' | 'sans';
 
@@ -33,7 +35,7 @@ export interface Book {
   language: BookLanguage;
   textDirection: TextDirection;
   format: BookFormat;
-  categories: string[];
+  categories: BookCategory[];
   tags: string[];
   isKidsSafe: boolean;
   ageGroup: AgeGroup;
@@ -82,7 +84,7 @@ export interface ApiEnvelope<T> {
 export interface BooksFilterParams {
   q?: string;
   language?: BookLanguage;
-  category?: string;
+  category?: BookCategory | string;
   format?: BookFormat;
   sourceType?: BookSourceType;
   isKidsSafe?: boolean;

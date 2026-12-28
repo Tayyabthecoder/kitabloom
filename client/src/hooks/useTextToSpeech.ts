@@ -31,7 +31,9 @@ export function useTextToSpeech({
   const speedRef = useRef<TtsSpeed>(speed);
   const cancelledRef = useRef<boolean>(false);
 
-  speedRef.current = speed;
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
 
   const stop = useCallback(() => {
     cancelledRef.current = true;

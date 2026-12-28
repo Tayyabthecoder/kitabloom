@@ -11,6 +11,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { AdminGuard } from '@/components/admin/AdminGuard';
+import { BOOK_CATEGORIES, type BookCategory } from '@/constants/categories';
 import type { AgeGroup, ApiEnvelope, Book, BookFormat } from '@/types';
 import { extractBookMetadata } from '@/utils/bookMetadataExtractor';
 
@@ -32,7 +33,7 @@ function AdminBookFormContent() {
   const [author, setAuthor] = useState('');
   const [description, setDescription] = useState('');
   const [format, setFormat] = useState<BookFormat>('pdf');
-  const [categoriesInput, setCategoriesInput] = useState('fiction');
+  const [selectedCategories, setSelectedCategories] = useState<BookCategory[]>(['fiction']);
   const [tagsInput, setTagsInput] = useState('');
   const [isKidsSafe, setIsKidsSafe] = useState(false);
   const [ageGroup, setAgeGroup] = useState<AgeGroup>('all');
@@ -61,7 +62,7 @@ function AdminBookFormContent() {
         setAuthor(b.author);
         setDescription(b.description || '');
         setFormat(b.format);
-        setCategoriesInput(b.categories.join(', '));
+        setSelectedCategories(b.categories.length > 0 ? b.categories : ['fiction']);
         setTagsInput(b.tags.join(', '));
         setIsKidsSafe(b.isKidsSafe);
         setAgeGroup(b.ageGroup);
@@ -146,10 +147,7 @@ function AdminBookFormContent() {
             : {}),
       };
 
-      const categories = categoriesInput
-        .split(',')
-        .map((c) => c.trim().toLowerCase())
-        .filter(Boolean);
+      const categories = selectedCategories;
       const tags = tagsInput
         .split(',')
         .map((t) => t.trim().toLowerCase())
@@ -184,6 +182,12 @@ function AdminBookFormContent() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const toggleCategory = (value: BookCategory) => {
+    setSelectedCategories((prev) =>
+      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value],
+    );
   };
 
   return (
@@ -370,17 +374,28 @@ function AdminBookFormContent() {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-ink">
-              Categories (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={categoriesInput}
-              onChange={(e) => setCategoriesInput(e.target.value)}
-              placeholder="fiction, classics, self-help, kids"
-              className="mt-1.5 w-full rounded-xl border border-border bg-paper px-3.5 py-2.5 text-sm text-ink"
-            />
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-ink">Categories</label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {BOOK_CATEGORIES.map((cat) => {
+                const active = selectedCategories.includes(cat.value);
+                return (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    onClick={() => toggleCategory(cat.value)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? 'border-terracotta bg-terracotta text-white'
+                        : 'border-border bg-paper text-ink hover:border-terracotta'
+                    }`}
+                  >
+                    <span aria-hidden="true">{cat.emoji}</span>
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>

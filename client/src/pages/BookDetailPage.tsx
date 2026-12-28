@@ -19,6 +19,7 @@ import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCover } from '@/components/common/BookCover';
 import { ReportBookModal } from '@/components/common/ReportBookModal';
 import { ReviewsSection } from '@/components/common/ReviewsSection';
+import { getCategoryMeta } from '@/constants/categories';
 import { useAuth } from '@/context/AuthContext';
 import { useOfflineBook } from '@/hooks/useOfflineBook';
 import type { ApiEnvelope, Book } from '@/types';
@@ -300,7 +301,7 @@ export function BookDetailPage() {
                   to={`/browse?category=${encodeURIComponent(cat)}`}
                   className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink transition hover:border-terracotta"
                 >
-                  {cat}
+                  {getCategoryMeta(cat).displayLabel}
                 </Link>
               ))}
               {book.tags?.map((tag) => (

@@ -197,9 +197,17 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
       ),
     ).toBe(true);
 
-    // 2. Non-English language filter is rejected
+    // 2. Non-English language filter and unknown category filter are rejected
     const urRes = await request(app).get('/api/v1/books?language=ur');
     expect(urRes.status).toBe(400);
+
+    const badCatRes = await request(app).get('/api/v1/books?category=invalid-category');
+    expect(badCatRes.status).toBe(400);
+
+    // 2b. Filter by canonical category slug
+    const sciFiRes = await request(app).get('/api/v1/books?category=science-fiction-fantasy');
+    expect(sciFiRes.status).toBe(200);
+    expect(sciFiRes.body.data.length).toBeGreaterThan(0);
 
     // 3. Filter Kids Safe
     const kidsRes = await request(app).get('/api/v1/books?isKidsSafe=true');
@@ -221,10 +229,21 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
     expect(shelvesRes.body.data.studyHub).toBeUndefined();
     expect(shelvesRes.body.data.urduClassics).toBeUndefined();
 
-    // 6. Get book by slug and by ID
+    // 5b. Categories summary endpoint
+    const categoriesRes = await request(app).get('/api/v1/books/categories');
+    expect(categoriesRes.status).toBe(200);
+    expect(categoriesRes.body.data).toHaveLength(14);
+    const fictionCat = categoriesRes.body.data.find(
+      (c: { value: string; count: number }) => c.value === 'fiction',
+    );
+    expect(fictionCat?.count).toBeGreaterThanOrEqual(3);
+
+    // 6. Get book by slug and by ID (includes readable externalFileUrl & coverUrl)
     const bySlug = await request(app).get('/api/v1/books/pride-and-prejudice');
     expect(bySlug.status).toBe(200);
     expect(bySlug.body.data.language).toBe('en');
+    expect(bySlug.body.data.externalSource.externalFileUrl).toContain('gutenberg.org');
+    expect(bySlug.body.data.storage.coverUrl).toContain('gutenberg.org');
 
     const bookId = bySlug.body.data._id as string;
     const byId = await request(app).get(`/api/v1/books/${bookId}`);

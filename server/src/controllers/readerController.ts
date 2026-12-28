@@ -1,5 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import net from 'net';
+import { Readable } from 'stream';
+import type { ReadableStream as NodeReadableStream } from 'stream/web';
 import { Annotation } from '../models/Annotation';
 import { Book, IBook } from '../models/Book';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
@@ -18,7 +21,7 @@ async function findPublishedBook(idOrSlug: string): Promise<IBook> {
   return book;
 }
 
-function resolveBookStreamUrl(book: IBook): string | null {
+function resolveRawBookUrl(book: IBook): string | null {
   if (book.storage?.fileUrl) {
     return book.storage.fileUrl;
   }
@@ -26,6 +29,70 @@ function resolveBookStreamUrl(book: IBook): string | null {
     return book.externalSource.externalFileUrl;
   }
   return null;
+}
+
+function resolveBookStreamUrl(book: IBook): string | null {
+  const rawUrl = resolveRawBookUrl(book);
+  if (!rawUrl) return null;
+  return `/api/v1/books/${book._id.toString()}/file.${book.format}`;
+}
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const normalized = ip.toLowerCase();
+  if (net.isIPv4(normalized)) {
+    const parts = normalized.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(normalized)) {
+    return (
+      normalized === '::1' ||
+      normalized === '::' ||
+      normalized.startsWith('fc') ||
+      normalized.startsWith('fd') ||
+      normalized.startsWith('fe80') ||
+      normalized.startsWith('::ffff:127.') ||
+      normalized.startsWith('::ffff:10.') ||
+      normalized.startsWith('::ffff:192.168.') ||
+      normalized.startsWith('::ffff:169.254.')
+    );
+  }
+  return false;
+}
+
+export function isSafeRemoteUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return false;
+  }
+
+  if (net.isIP(host) && isPrivateOrReservedIp(host)) {
+    return false;
+  }
+
+  return true;
 }
 
 export async function getPreviewSession(
@@ -74,6 +141,79 @@ export async function getReadSession(
       libraryEntry: libraryEntry || null,
       annotations,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function streamBookFile(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const book = await findPublishedBook(req.params.id);
+    const rawUrl = resolveRawBookUrl(book);
+    if (!rawUrl) {
+      throw new AppError(404, 'No file URL configured for this book');
+    }
+
+    if (!isSafeRemoteUrl(rawUrl)) {
+      throw new AppError(400, 'Unsafe or unsupported remote file URL');
+    }
+
+    const upstreamHeaders: Record<string, string> = {
+      'User-Agent': 'Kitabloom-Reader/2.0',
+    };
+    if (typeof req.headers.range === 'string' && req.headers.range.trim()) {
+      upstreamHeaders.Range = req.headers.range;
+    }
+
+    const upstream = await fetch(rawUrl, {
+      headers: upstreamHeaders,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(20000),
+    });
+
+    if (upstream.url && !isSafeRemoteUrl(upstream.url)) {
+      throw new AppError(400, 'Upstream redirected to an unsafe URL');
+    }
+
+    if (!upstream.ok && upstream.status !== 206) {
+      throw new AppError(502, `Upstream file host returned HTTP ${upstream.status}`);
+    }
+
+    const fallbackType = book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip';
+    const contentType = upstream.headers.get('content-type') || fallbackType;
+    const contentLength = upstream.headers.get('content-length');
+    const contentRange = upstream.headers.get('content-range');
+    const acceptRanges = upstream.headers.get('accept-ranges');
+
+    res.status(upstream.status);
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    if (contentLength) res.setHeader('Content-Length', contentLength);
+    if (contentRange) res.setHeader('Content-Range', contentRange);
+    if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
+
+    if (!upstream.body) {
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.send(buf);
+      return;
+    }
+
+    const nodeStream = Readable.fromWeb(upstream.body as unknown as NodeReadableStream);
+    res.on('close', () => {
+      nodeStream.destroy();
+    });
+    nodeStream.on('error', (err) => {
+      if (!res.headersSent) {
+        next(err);
+      } else {
+        res.end();
+      }
+    });
+    nodeStream.pipe(res);
   } catch (err) {
     next(err);
   }

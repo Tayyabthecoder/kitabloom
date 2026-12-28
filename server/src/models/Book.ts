@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
+import { BOOK_CATEGORY_SLUGS, BookCategory } from '../constants/categories';
 
 export type BookLanguage = 'en';
 export type TextDirection = 'ltr';
@@ -16,7 +17,7 @@ export interface IBook extends Document {
   language: BookLanguage;
   textDirection: TextDirection;
   format: BookFormat;
-  categories: string[];
+  categories: BookCategory[];
   tags: string[];
   isKidsSafe: boolean;
   ageGroup: AgeGroup;
@@ -88,6 +89,7 @@ const bookSchema = new Schema<IBook>(
     },
     categories: {
       type: [String],
+      enum: BOOK_CATEGORY_SLUGS,
       default: [],
       index: true,
     },

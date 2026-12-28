@@ -11,16 +11,16 @@ import { useSearchParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
 import { BookListRow } from '@/components/common/BookListRow';
+import { BOOK_CATEGORIES, getCategoryMeta } from '@/constants/categories';
 import { useKidsMode } from '@/context/KidsModeContext';
 import type { ApiEnvelope, Book, BookFormat, BookSourceType, PaginationMeta } from '@/types';
 
 const CATEGORY_OPTIONS = [
   { label: 'All Categories', value: '' },
-  { label: 'Fiction', value: 'fiction' },
-  { label: 'Classics', value: 'classics' },
-  { label: 'Self-Help', value: 'self-help' },
-  { label: 'Philosophy', value: 'philosophy' },
-  { label: 'Kids', value: 'kids' },
+  ...BOOK_CATEGORIES.map((cat) => ({
+    label: cat.displayLabel,
+    value: cat.value,
+  })),
 ];
 
 export function BrowsePage() {
@@ -120,7 +120,9 @@ export function BrowsePage() {
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string }> = [];
     if (q) chips.push({ key: 'q', label: `Search: "${q}"` });
-    if (category) chips.push({ key: 'category', label: `Category: ${category}` });
+    if (category) {
+      chips.push({ key: 'category', label: `Category: ${getCategoryMeta(category).displayLabel}` });
+    }
     if (format) chips.push({ key: 'format', label: `Format: ${format.toUpperCase()}` });
     if (sourceType) {
       chips.push({
@@ -251,8 +253,7 @@ export function BrowsePage() {
         <div>
           <h1 className="font-display text-3xl font-semibold text-ink">Browse Library</h1>
           <p className="mt-1 text-sm text-umber">
-            Explore {meta.total} curated English books across fiction, classics, self-help &amp;
-            kids stories.
+            Explore {meta.total} curated English books across 14 categories &amp; kids-safe reads.
           </p>
         </div>
 

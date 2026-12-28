@@ -2,10 +2,11 @@ import { Router } from 'express';
 import {
   getBookByIdOrSlug,
   getBookShelves,
+  getCategoryCounts,
   listBooks,
   listBooksQuerySchema,
 } from '../../controllers/bookController';
-import { getPreviewSession, getReadSession } from '../../controllers/readerController';
+import { getPreviewSession, getReadSession, streamBookFile } from '../../controllers/readerController';
 import { createBookReport, createReportSchema } from '../../controllers/reportController';
 import {
   deleteOwnBookReview,
@@ -22,9 +23,11 @@ const router = Router();
 
 router.get('/', validateZod({ query: listBooksQuerySchema }), listBooks);
 router.get('/shelves', getBookShelves);
+router.get('/categories', getCategoryCounts);
 
 router.get('/:id/preview-session', getPreviewSession);
 router.get('/:id/read-session', requireAuth, getReadSession);
+router.get('/:id/file.:ext', streamBookFile);
 
 router.get(
   '/:bookId/reviews',

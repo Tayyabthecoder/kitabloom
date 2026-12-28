@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose, { FilterQuery, SortOrder } from 'mongoose';
 import { z } from 'zod';
+import { BOOK_CATEGORIES, BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Book, IBook } from '../models/Book';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
@@ -8,7 +9,7 @@ import { sendSuccess } from '../utils/apiResponse';
 export const listBooksQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   language: z.enum(['en']).optional(),
-  category: z.string().trim().max(60).optional(),
+  category: z.enum(BOOK_CATEGORY_SLUGS).optional(),
   format: z.enum(['pdf', 'epub']).optional(),
   sourceType: z.enum(['direct_url', 'public_domain']).optional(),
   isKidsSafe: z
@@ -40,7 +41,7 @@ export async function listBooks(req: Request, res: Response, next: NextFunction)
     }
 
     if (query.language) filter.language = query.language;
-    if (query.category) filter.categories = query.category.toLowerCase();
+    if (query.category) filter.categories = query.category;
     if (query.format) filter.format = query.format;
     if (query.sourceType) filter.sourceType = query.sourceType;
     if (query.isKidsSafe !== undefined) filter.isKidsSafe = query.isKidsSafe;
@@ -105,6 +106,32 @@ export async function getBookShelves(
       kidsCorner,
       recentlyAdded,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getCategoryCounts(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const countsAgg = await Book.aggregate<{ _id: string; count: number }>([
+      { $match: { status: 'published' } },
+      { $unwind: '$categories' },
+      { $group: { _id: '$categories', count: { $sum: 1 } } },
+    ]);
+
+    const countMap = new Map(countsAgg.map((item) => [item._id, item.count]));
+    const categories = BOOK_CATEGORIES.map((cat) => ({
+      value: cat.value,
+      label: cat.label,
+      emoji: cat.emoji,
+      count: countMap.get(cat.value) ?? 0,
+    }));
+
+    sendSuccess(res, categories);
   } catch (err) {
     next(err);
   }
