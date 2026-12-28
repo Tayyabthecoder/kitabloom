@@ -11,7 +11,7 @@
     "seed": "tsx src/scripts/seedAdmin.ts",
     "migrate:v2": "tsx src/scripts/migrateV2.ts",
     "test": "vitest run",
-    "lint": "tsc --noEmit",
+    "lint": "eslint src tests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

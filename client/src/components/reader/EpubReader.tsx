@@ -184,7 +184,7 @@ export function EpubReader({
         percentage = 0;
       }
 
-      let visibleText = '';
+      let visibleText: string;
       try {
         const contentsList = rendition.getContents() as unknown as Array<{
           document?: Document;
