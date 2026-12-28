@@ -229,6 +229,15 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
     expect(shelvesRes.body.data.studyHub).toBeUndefined();
     expect(shelvesRes.body.data.urduClassics).toBeUndefined();
 
+    // 5b. Categories summary endpoint
+    const categoriesRes = await request(app).get('/api/v1/books/categories');
+    expect(categoriesRes.status).toBe(200);
+    expect(categoriesRes.body.data).toHaveLength(14);
+    const fictionCat = categoriesRes.body.data.find(
+      (c: { value: string; count: number }) => c.value === 'fiction',
+    );
+    expect(fictionCat?.count).toBeGreaterThanOrEqual(3);
+
     // 6. Get book by slug and by ID (includes readable externalFileUrl & coverUrl)
     const bySlug = await request(app).get('/api/v1/books/pride-and-prejudice');
     expect(bySlug.status).toBe(200);

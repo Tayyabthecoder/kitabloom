@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getBookByIdOrSlug,
   getBookShelves,
+  getCategoryCounts,
   listBooks,
   listBooksQuerySchema,
 } from '../../controllers/bookController';
@@ -22,6 +23,7 @@ const router = Router();
 
 router.get('/', validateZod({ query: listBooksQuerySchema }), listBooks);
 router.get('/shelves', getBookShelves);
+router.get('/categories', getCategoryCounts);
 
 router.get('/:id/preview-session', getPreviewSession);
 router.get('/:id/read-session', requireAuth, getReadSession);

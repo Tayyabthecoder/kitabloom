@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose, { FilterQuery, SortOrder } from 'mongoose';
 import { z } from 'zod';
-import { BOOK_CATEGORY_SLUGS } from '../constants/categories';
+import { BOOK_CATEGORIES, BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Book, IBook } from '../models/Book';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
@@ -106,6 +106,32 @@ export async function getBookShelves(
       kidsCorner,
       recentlyAdded,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getCategoryCounts(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const countsAgg = await Book.aggregate<{ _id: string; count: number }>([
+      { $match: { status: 'published' } },
+      { $unwind: '$categories' },
+      { $group: { _id: '$categories', count: { $sum: 1 } } },
+    ]);
+
+    const countMap = new Map(countsAgg.map((item) => [item._id, item.count]));
+    const categories = BOOK_CATEGORIES.map((cat) => ({
+      value: cat.value,
+      label: cat.label,
+      emoji: cat.emoji,
+      count: countMap.get(cat.value) ?? 0,
+    }));
+
+    sendSuccess(res, categories);
   } catch (err) {
     next(err);
   }
