@@ -21,6 +21,15 @@ interface SeedBookInput {
   isKidsSafe: boolean;
   ageGroup: AgeGroup;
   sourceType: BookSourceType;
+  externalSource?: {
+    provider: 'gutendex' | 'openlibrary';
+    externalId: string;
+    externalFileUrl: string;
+  };
+  storage?: {
+    fileUrl?: string;
+    coverUrl?: string;
+  };
   pageCount: number;
   readsCount: number;
   averageRating: number;
@@ -42,6 +51,14 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     isKidsSafe: false,
     ageGroup: 'teen',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '1342',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/1342.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg',
+    },
     pageCount: 320,
     readsCount: 412,
     averageRating: 4.8,
@@ -60,6 +77,14 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     isKidsSafe: false,
     ageGroup: 'adult',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '2680',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/2680.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/2680/pg2680.cover.medium.jpg',
+    },
     pageCount: 190,
     readsCount: 289,
     averageRating: 4.7,
@@ -78,6 +103,14 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     isKidsSafe: false,
     ageGroup: 'teen',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '84',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/84.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/84/pg84.cover.medium.jpg',
+    },
     pageCount: 248,
     readsCount: 365,
     averageRating: 4.8,
@@ -90,51 +123,75 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
       'Twelve classic detective stories featuring Sherlock Holmes and Dr. Watson in Victorian London.',
     language: 'en',
     textDirection: 'ltr',
-    format: 'pdf',
+    format: 'epub',
     categories: ['fiction', 'mystery-thriller'],
-    tags: ['mystery', 'detective', 'public-domain'],
+    tags: ['mystery', 'detective', 'public-domain', 'tts-ready'],
     isKidsSafe: true,
     ageGroup: 'teen',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '1661',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/1661.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/1661/pg1661.cover.medium.jpg',
+    },
     pageCount: 307,
     readsCount: 495,
     averageRating: 4.9,
     ratingsCount: 72,
   },
   {
-    title: 'Foundations of Computer Science & Algorithms',
-    author: 'Kitabloom Editorial',
+    title: 'The Wealth of Nations',
+    author: 'Adam Smith',
     description:
-      'Clear, structured guide to algorithms, data structures, and core computational thinking concepts.',
+      'Foundational inquiry into economics, markets, division of labor, and the prosperity of nations.',
     language: 'en',
     textDirection: 'ltr',
-    format: 'pdf',
-    categories: ['technology-computer-science', 'education-textbooks', 'science-mathematics'],
-    tags: ['algorithms', 'computer-science', 'textbook'],
+    format: 'epub',
+    categories: ['business-economics', 'history-politics'],
+    tags: ['economics', 'business', 'public-domain'],
     isKidsSafe: false,
-    ageGroup: 'teen',
-    sourceType: 'direct_url',
-    pageCount: 210,
+    ageGroup: 'adult',
+    sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '3300',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/3300.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/3300/pg3300.cover.medium.jpg',
+    },
+    pageCount: 420,
     readsCount: 278,
     averageRating: 4.6,
     ratingsCount: 35,
   },
   {
-    title: 'The Little Fox Who Learned to Read',
-    author: 'Amina Tariq',
+    title: 'Relativity: The Special and General Theory',
+    author: 'Albert Einstein',
     description:
-      'A gentle bedtime adventure about curiosity, sharing books with woodland friends, and the joy of reading.',
+      'Accessible explanation of special and general relativity written for curious general readers and students.',
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['children-young-adult', 'fiction'],
-    tags: ['ages-3-5', 'bedtime', 'read-aloud', 'tts-ready'],
+    categories: ['science-mathematics', 'education-textbooks'],
+    tags: ['physics', 'science', 'relativity', 'public-domain'],
     isKidsSafe: true,
-    ageGroup: '3-5',
-    sourceType: 'direct_url',
-    pageCount: 28,
+    ageGroup: 'teen',
+    sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '5001',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/5001.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/5001/pg5001.cover.medium.jpg',
+    },
+    pageCount: 168,
     readsCount: 340,
-    averageRating: 4.9,
+    averageRating: 4.8,
     ratingsCount: 47,
   },
   {
@@ -150,6 +207,14 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     isKidsSafe: true,
     ageGroup: '6-8',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '11',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/11.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg',
+    },
     pageCount: 128,
     readsCount: 410,
     averageRating: 4.8,
@@ -168,6 +233,14 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     isKidsSafe: true,
     ageGroup: '9-12',
     sourceType: 'public_domain',
+    externalSource: {
+      provider: 'gutendex',
+      externalId: '103',
+      externalFileUrl: 'https://www.gutenberg.org/ebooks/103.epub.images',
+    },
+    storage: {
+      coverUrl: 'https://www.gutenberg.org/cache/epub/103/pg103.cover.medium.jpg',
+    },
     pageCount: 224,
     readsCount: 315,
     averageRating: 4.7,
@@ -223,6 +296,8 @@ export async function seedDatabase(): Promise<{
           isKidsSafe: item.isKidsSafe,
           ageGroup: item.ageGroup,
           sourceType: item.sourceType,
+          ...(item.externalSource ? { externalSource: item.externalSource } : {}),
+          ...(item.storage ? { storage: item.storage } : {}),
           pageCount: item.pageCount,
           status: 'published',
           stats: {

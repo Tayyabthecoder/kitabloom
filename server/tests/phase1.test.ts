@@ -229,10 +229,12 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
     expect(shelvesRes.body.data.studyHub).toBeUndefined();
     expect(shelvesRes.body.data.urduClassics).toBeUndefined();
 
-    // 6. Get book by slug and by ID
+    // 6. Get book by slug and by ID (includes readable externalFileUrl & coverUrl)
     const bySlug = await request(app).get('/api/v1/books/pride-and-prejudice');
     expect(bySlug.status).toBe(200);
     expect(bySlug.body.data.language).toBe('en');
+    expect(bySlug.body.data.externalSource.externalFileUrl).toContain('gutenberg.org');
+    expect(bySlug.body.data.storage.coverUrl).toContain('gutenberg.org');
 
     const bookId = bySlug.body.data._id as string;
     const byId = await request(app).get(`/api/v1/books/${bookId}`);
