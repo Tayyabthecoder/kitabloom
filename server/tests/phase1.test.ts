@@ -197,9 +197,17 @@ describe('Phase 1 API — Health, Auth & Catalog', () => {
       ),
     ).toBe(true);
 
-    // 2. Non-English language filter is rejected
+    // 2. Non-English language filter and unknown category filter are rejected
     const urRes = await request(app).get('/api/v1/books?language=ur');
     expect(urRes.status).toBe(400);
+
+    const badCatRes = await request(app).get('/api/v1/books?category=invalid-category');
+    expect(badCatRes.status).toBe(400);
+
+    // 2b. Filter by canonical category slug
+    const sciFiRes = await request(app).get('/api/v1/books?category=science-fiction-fantasy');
+    expect(sciFiRes.status).toBe(200);
+    expect(sciFiRes.body.data.length).toBeGreaterThan(0);
 
     // 3. Filter Kids Safe
     const kidsRes = await request(app).get('/api/v1/books?isKidsSafe=true');

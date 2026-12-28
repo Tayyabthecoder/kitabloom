@@ -3,6 +3,7 @@ import { NextFunction, Request, Response } from 'express';
 import mongoose, { FilterQuery } from 'mongoose';
 import slugify from 'slugify';
 import { z } from 'zod';
+import { BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Annotation } from '../models/Annotation';
 import { Book, IBook } from '../models/Book';
 import { BookReport } from '../models/BookReport';
@@ -35,7 +36,7 @@ export const createBookSchema = z.object({
   language: z.enum(['en']).default('en'),
   textDirection: z.enum(['ltr']).default('ltr'),
   format: z.enum(['pdf', 'epub']),
-  categories: z.array(z.string().trim().toLowerCase()).default([]),
+  categories: z.array(z.enum(BOOK_CATEGORY_SLUGS)).default([]),
   tags: z.array(z.string().trim().toLowerCase()).default([]),
   isKidsSafe: z.boolean().default(false),
   ageGroup: z.enum(['all', '3-5', '6-8', '9-12', 'teen', 'adult']).default('all'),
@@ -74,7 +75,7 @@ export const importCommitSchema = z.object({
   language: z.enum(['en']).default('en'),
   textDirection: z.enum(['ltr']).default('ltr'),
   format: z.enum(['pdf', 'epub']).default('epub'),
-  categories: z.array(z.string().trim().toLowerCase()).default(['classics']),
+  categories: z.array(z.enum(BOOK_CATEGORY_SLUGS)).default(['arts-literature-poetry']),
   tags: z.array(z.string().trim().toLowerCase()).default(['public-domain']),
   isKidsSafe: z.boolean().default(false),
   ageGroup: z.enum(['all', '3-5', '6-8', '9-12', 'teen', 'adult']).default('all'),

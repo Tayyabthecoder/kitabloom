@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import mongoose, { FilterQuery, SortOrder } from 'mongoose';
 import { z } from 'zod';
+import { BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Book, IBook } from '../models/Book';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
@@ -8,7 +9,7 @@ import { sendSuccess } from '../utils/apiResponse';
 export const listBooksQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   language: z.enum(['en']).optional(),
-  category: z.string().trim().max(60).optional(),
+  category: z.enum(BOOK_CATEGORY_SLUGS).optional(),
   format: z.enum(['pdf', 'epub']).optional(),
   sourceType: z.enum(['direct_url', 'public_domain']).optional(),
   isKidsSafe: z
@@ -40,7 +41,7 @@ export async function listBooks(req: Request, res: Response, next: NextFunction)
     }
 
     if (query.language) filter.language = query.language;
-    if (query.category) filter.categories = query.category.toLowerCase();
+    if (query.category) filter.categories = query.category;
     if (query.format) filter.format = query.format;
     if (query.sourceType) filter.sourceType = query.sourceType;
     if (query.isKidsSafe !== undefined) filter.isKidsSafe = query.isKidsSafe;

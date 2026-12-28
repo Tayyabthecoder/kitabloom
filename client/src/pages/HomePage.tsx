@@ -4,16 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCard } from '@/components/common/BookCard';
 import { BookCover } from '@/components/common/BookCover';
+import { BOOK_CATEGORIES } from '@/constants/categories';
 import { useAuth } from '@/context/AuthContext';
 import { useKidsMode } from '@/context/KidsModeContext';
 import type { ApiEnvelope, Book, BookShelves, UserLibraryEntry } from '@/types';
-
-const QUICK_CHIPS = [
-  { label: 'Fiction', to: '/browse?category=fiction' },
-  { label: 'Classics', to: '/browse?category=classics' },
-  { label: 'Self-Help', to: '/browse?category=self-help' },
-  { label: 'Kids Stories', to: '/browse?isKidsSafe=true' },
-];
 
 interface ShelfSectionProps {
   title: string;
@@ -156,13 +150,14 @@ export function HomePage() {
           {/* Quick Jump Category Chips */}
           {!isKidsMode && (
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              {QUICK_CHIPS.map((chip) => (
+              {BOOK_CATEGORIES.map((cat) => (
                 <Link
-                  key={chip.label}
-                  to={chip.to}
-                  className="rounded-full border border-border bg-paper px-3.5 py-1.5 text-xs font-medium text-ink transition hover:border-terracotta hover:text-terracotta"
+                  key={cat.value}
+                  to={`/browse?category=${cat.value}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-paper px-3 py-1.5 text-xs font-medium text-ink transition hover:border-terracotta hover:text-terracotta"
                 >
-                  {chip.label}
+                  <span aria-hidden="true">{cat.emoji}</span>
+                  <span>{cat.label}</span>
                 </Link>
               ))}
             </div>

@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import slugify from 'slugify';
 import { connectDB } from '../config/db';
+import { BookCategory } from '../constants/categories';
 import { Book, BookFormat, BookLanguage, BookSourceType, AgeGroup } from '../models/Book';
 import { User } from '../models/User';
 
@@ -15,7 +16,7 @@ interface SeedBookInput {
   language: BookLanguage;
   textDirection: 'ltr';
   format: BookFormat;
-  categories: string[];
+  categories: BookCategory[];
   tags: string[];
   isKidsSafe: boolean;
   ageGroup: AgeGroup;
@@ -36,7 +37,7 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['fiction', 'classics'],
+    categories: ['fiction', 'arts-literature-poetry'],
     tags: ['romance', 'literature', 'public-domain', 'tts-ready'],
     isKidsSafe: false,
     ageGroup: 'teen',
@@ -54,8 +55,8 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['self-help', 'philosophy'],
-    tags: ['stoicism', 'self-improvement', 'classics'],
+    categories: ['psychology-philosophy', 'history-politics'],
+    tags: ['stoicism', 'philosophy', 'classics'],
     isKidsSafe: false,
     ageGroup: 'adult',
     sourceType: 'public_domain',
@@ -72,8 +73,8 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['fiction', 'classics'],
-    tags: ['gothic', 'literature', 'public-domain', 'tts-ready'],
+    categories: ['fiction', 'science-fiction-fantasy'],
+    tags: ['gothic', 'sci-fi', 'public-domain', 'tts-ready'],
     isKidsSafe: false,
     ageGroup: 'teen',
     sourceType: 'public_domain',
@@ -90,7 +91,7 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'pdf',
-    categories: ['fiction', 'classics'],
+    categories: ['fiction', 'mystery-thriller'],
     tags: ['mystery', 'detective', 'public-domain'],
     isKidsSafe: true,
     ageGroup: 'teen',
@@ -101,19 +102,19 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     ratingsCount: 72,
   },
   {
-    title: 'The Art of Clear Thinking',
+    title: 'Foundations of Computer Science & Algorithms',
     author: 'Kitabloom Editorial',
     description:
-      'Practical essays on critical reasoning, habit formation, and mindful decision making.',
+      'Clear, structured guide to algorithms, data structures, and core computational thinking concepts.',
     language: 'en',
     textDirection: 'ltr',
     format: 'pdf',
-    categories: ['self-help', 'philosophy'],
-    tags: ['habits', 'self-improvement', 'mindfulness'],
+    categories: ['technology-computer-science', 'education-textbooks', 'science-mathematics'],
+    tags: ['algorithms', 'computer-science', 'textbook'],
     isKidsSafe: false,
-    ageGroup: 'adult',
+    ageGroup: 'teen',
     sourceType: 'direct_url',
-    pageCount: 164,
+    pageCount: 210,
     readsCount: 278,
     averageRating: 4.6,
     ratingsCount: 35,
@@ -126,7 +127,7 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['kids', 'stories'],
+    categories: ['children-young-adult', 'fiction'],
     tags: ['ages-3-5', 'bedtime', 'read-aloud', 'tts-ready'],
     isKidsSafe: true,
     ageGroup: '3-5',
@@ -144,7 +145,7 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['kids', 'classics', 'fiction'],
+    categories: ['children-young-adult', 'science-fiction-fantasy'],
     tags: ['ages-6-8', 'fantasy', 'classics', 'tts-ready'],
     isKidsSafe: true,
     ageGroup: '6-8',
@@ -155,15 +156,15 @@ const SAMPLE_BOOKS: SeedBookInput[] = [
     ratingsCount: 59,
   },
   {
-    title: 'Treasure Island',
-    author: 'Robert Louis Stevenson',
+    title: 'Around the World in Eighty Days',
+    author: 'Jules Verne',
     description:
-      'A thrilling tale of pirates, hidden treasure maps, and high-seas adventure for young readers.',
+      'Phileas Fogg’s thrilling race around the globe filled with geography, ingenuity, and adventure.',
     language: 'en',
     textDirection: 'ltr',
     format: 'epub',
-    categories: ['kids', 'classics', 'fiction'],
-    tags: ['ages-9-12', 'adventure', 'classics', 'tts-ready'],
+    categories: ['travel-geography', 'fiction', 'children-young-adult'],
+    tags: ['ages-9-12', 'adventure', 'travel', 'tts-ready'],
     isKidsSafe: true,
     ageGroup: '9-12',
     sourceType: 'public_domain',

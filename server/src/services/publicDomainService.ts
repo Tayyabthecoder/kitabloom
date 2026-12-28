@@ -1,3 +1,4 @@
+import { BookCategory } from '../constants/categories';
 import { BookFormat, BookLanguage, TextDirection } from '../models/Book';
 
 export interface PublicDomainSearchItem {
@@ -9,7 +10,7 @@ export interface PublicDomainSearchItem {
   language: BookLanguage;
   textDirection: TextDirection;
   format: BookFormat;
-  categories: string[];
+  categories: BookCategory[];
   tags: string[];
   coverUrl?: string;
   externalFileUrl?: string;
@@ -59,6 +60,37 @@ function normalizeSubjectsToTags(items: string[] = []): string[] {
     .filter(Boolean);
 }
 
+const SUBJECT_CATEGORY_RULES: Array<{ pattern: RegExp; category: BookCategory }> = [
+  { pattern: /\b(mystery|detective|thriller|crime|suspense)\b/i, category: 'mystery-thriller' },
+  { pattern: /\b(science fiction|sci-fi|fantasy|magic|utopia)\b/i, category: 'science-fiction-fantasy' },
+  { pattern: /\b(child|juvenile|fairy tale|young adult|kids)\b/i, category: 'children-young-adult' },
+  { pattern: /\b(history|politics|government|war|biography|civilization)\b/i, category: 'history-politics' },
+  { pattern: /\b(philosophy|psychology|ethics|stoic|mind)\b/i, category: 'psychology-philosophy' },
+  { pattern: /\b(science|physics|chemistry|biology|math|astronomy)\b/i, category: 'science-mathematics' },
+  { pattern: /\b(computer|programming|technology|engineering)\b/i, category: 'technology-computer-science' },
+  { pattern: /\b(business|economics|finance|commerce)\b/i, category: 'business-economics' },
+  { pattern: /\b(health|medicine|wellness|nutrition)\b/i, category: 'health-wellness' },
+  { pattern: /\b(religion|theology|spiritual|mythology)\b/i, category: 'religion-spirituality' },
+  { pattern: /\b(travel|geography|voyage|adventure)\b/i, category: 'travel-geography' },
+  { pattern: /\b(education|textbook|grammar|pedagogy)\b/i, category: 'education-textbooks' },
+  { pattern: /\b(poetry|drama|art|literature|essays)\b/i, category: 'arts-literature-poetry' },
+  { pattern: /\b(fiction|novel|stories|romance)\b/i, category: 'fiction' },
+];
+
+function mapSubjectsToCategories(
+  subjects: string[] = [],
+  fallback: BookCategory[],
+): BookCategory[] {
+  const matched = new Set<BookCategory>();
+  const joined = subjects.join(' ');
+  for (const rule of SUBJECT_CATEGORY_RULES) {
+    if (rule.pattern.test(joined)) {
+      matched.add(rule.category);
+    }
+  }
+  return matched.size > 0 ? Array.from(matched).slice(0, 3) : fallback;
+}
+
 export async function searchGutendex(query: string): Promise<PublicDomainSearchItem[]> {
   const url = `https://gutendex.com/books?languages=en&search=${encodeURIComponent(query)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
@@ -91,7 +123,10 @@ export async function searchGutendex(query: string): Promise<PublicDomainSearchI
       language: 'en',
       textDirection: 'ltr',
       format,
-      categories: ['fiction', 'classics'],
+      categories: mapSubjectsToCategories(
+        [...(item.subjects || []), ...(item.bookshelves || [])],
+        ['fiction', 'arts-literature-poetry'],
+      ),
       tags: ['public-domain', ...normalizeSubjectsToTags(item.subjects)],
       coverUrl,
       externalFileUrl,
@@ -134,7 +169,7 @@ export async function searchOpenLibrary(query: string): Promise<PublicDomainSear
       language: 'en',
       textDirection: 'ltr',
       format: 'pdf',
-      categories: ['classics'],
+      categories: mapSubjectsToCategories(doc.subject, ['arts-literature-poetry']),
       tags: ['open-library', ...normalizeSubjectsToTags(doc.subject)],
       coverUrl,
       externalFileUrl,

@@ -13,7 +13,7 @@
 
 ## Overview
 
-**Kitabloom** is a free online English e-library built on the **MERN stack** with **Progressive Web App (PWA)** offline reading support. It brings together English literary classics, fiction, self-help titles, and a safe Kids Corner in one distraction-free reading platform.
+**Kitabloom** is a free online English e-library built on the **MERN stack** with **Progressive Web App (PWA)** offline reading support. It spans 14 curated categories—Fiction, Education & Textbooks, Technology & Computer Science, Science & Mathematics, History & Politics, Psychology & Philosophy, Business & Economics, Health & Wellness, Religion & Spirituality, Travel & Geography, Mystery & Thriller, Science Fiction & Fantasy, Children & Young Adult, and Arts, Literature & Poetry—plus a safe Kids Corner in one distraction-free reading platform.
 
 ---
 
