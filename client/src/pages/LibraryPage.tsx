@@ -9,7 +9,7 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { BookCover } from '@/components/common/BookCover';
 import { useAuth } from '@/context/AuthContext';
@@ -20,19 +20,44 @@ import {
 } from '@/services/offlineDb';
 import type { ApiEnvelope, Book, BookAnnotation, ShelfType, UserLibraryEntry } from '@/types';
 
-type LibraryTab = 'currently_reading' | 'want_to_read' | 'favorites' | 'offline' | 'annotations';
+type LibraryTab =
+  | 'currently_reading'
+  | 'want_to_read'
+  | 'favorites'
+  | 'completed'
+  | 'offline'
+  | 'annotations';
+
+const VALID_TABS = new Set<LibraryTab>([
+  'currently_reading',
+  'want_to_read',
+  'favorites',
+  'completed',
+  'offline',
+  'annotations',
+]);
 
 const TABS: Array<{ id: LibraryTab; label: string }> = [
   { id: 'currently_reading', label: 'Currently Reading' },
   { id: 'want_to_read', label: 'Want to Read' },
   { id: 'favorites', label: 'Favorites' },
+  { id: 'completed', label: 'Completed' },
   { id: 'offline', label: 'Offline Downloads' },
   { id: 'annotations', label: 'Bookmarks & Notes' },
 ];
 
 export function LibraryPage() {
   const { isAuthenticated, isLoading: authLoading, openAuthModal } = useAuth();
-  const [tab, setTab] = useState<LibraryTab>('currently_reading');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramTab = searchParams.get('tab') as LibraryTab | null;
+  const tab: LibraryTab = paramTab && VALID_TABS.has(paramTab) ? paramTab : 'currently_reading';
+  const setTab = (nextTab: LibraryTab) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('tab', nextTab);
+      return next;
+    });
+  };
   const [entries, setEntries] = useState<UserLibraryEntry[]>([]);
   const [annotations, setAnnotations] = useState<BookAnnotation[]>([]);
   const [offlineBooks, setOfflineBooks] = useState<OfflineBookRecord[]>([]);
@@ -68,6 +93,11 @@ export function LibraryPage() {
     setOfflineBooks((prev) => prev.filter((item) => item.bookId !== bookId));
   };
 
+  const handleClearAllOffline = async () => {
+    await Promise.all(offlineBooks.map((item) => removeOfflineBook(item.bookId)));
+    setOfflineBooks([]);
+  };
+
   useEffect(() => {
     if (!authLoading) {
       void loadLibrary();
@@ -78,11 +108,29 @@ export function LibraryPage() {
     if (tab === 'favorites') {
       return entries.filter((e) => e.isFavorite || e.shelf === 'favorites');
     }
-    if (tab === 'currently_reading' || tab === 'want_to_read') {
+    if (tab === 'currently_reading' || tab === 'want_to_read' || tab === 'completed') {
       return entries.filter((e) => e.shelf === tab);
     }
     return [];
   }, [entries, tab]);
+
+  const tabCounts = useMemo<Record<LibraryTab, number>>(
+    () => ({
+      currently_reading: entries.filter((e) => e.shelf === 'currently_reading').length,
+      want_to_read: entries.filter((e) => e.shelf === 'want_to_read').length,
+      favorites: entries.filter((e) => e.isFavorite || e.shelf === 'favorites').length,
+      completed: entries.filter((e) => e.shelf === 'completed').length,
+      offline: offlineBooks.length,
+      annotations: annotations.length,
+    }),
+    [entries, offlineBooks.length, annotations.length],
+  );
+
+  const totalOfflineMb = useMemo(
+    () =>
+      (offlineBooks.reduce((sum, item) => sum + item.fileSizeBytes, 0) / (1024 * 1024)).toFixed(1),
+    [offlineBooks],
+  );
 
   const handleMoveShelf = async (bookId: string, shelf: ShelfType) => {
     try {
@@ -170,13 +218,22 @@ export function LibraryPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === t.id
                   ? 'bg-terracotta text-white'
                   : 'border border-border bg-surface text-umber hover:text-ink'
               }`}
             >
-              {t.label}
+              <span>{t.label}</span>
+              {tabCounts[t.id] > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    activeTab === t.id ? 'bg-white/20 text-white' : 'bg-subtle text-ink'
+                  }`}
+                >
+                  {tabCounts[t.id]}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -206,7 +263,21 @@ export function LibraryPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-xs">
+              <span className="font-medium text-umber">
+                {offlineBooks.length} {offlineBooks.length === 1 ? 'book' : 'books'} saved locally •{' '}
+                <strong className="text-ink">{totalOfflineMb} MB</strong> used
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleClearAllOffline()}
+                className="font-semibold text-terracotta hover:underline"
+              >
+                Clear All Offline
+              </button>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {offlineBooks.map((item) => (
               <div
                 key={item.bookId}
@@ -248,6 +319,7 @@ export function LibraryPage() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
         )
       ) : activeTab === 'annotations' ? (

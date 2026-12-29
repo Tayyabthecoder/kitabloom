@@ -12,7 +12,7 @@ export const listBooksQuerySchema = z.object({
   language: z.enum(['en']).optional(),
   category: z.enum(BOOK_CATEGORY_SLUGS).optional(),
   format: z.enum(['pdf', 'epub']).optional(),
-  sourceType: z.enum(['direct_url', 'public_domain']).optional(),
+  sourceType: z.enum(['direct_url', 'public_domain', 'b2_upload']).optional(),
   isKidsSafe: z
     .enum(['true', 'false'])
     .transform((val) => val === 'true')

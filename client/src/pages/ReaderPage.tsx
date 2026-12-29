@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileUp, Lock, LogIn, Sparkles, UserPlus } from 'lucide-react';
+import { ArrowLeft, FileUp, Lock, LogIn, Sparkles, UserPlus, X } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage, resolveStreamUrl } from '@/api/client';
 import { EpubReader } from '@/components/reader/EpubReader';
@@ -52,7 +52,12 @@ export function ReaderPage() {
 
   const [jumpToPage, setJumpToPage] = useState<number | null>(null);
   const [jumpToCfi, setJumpToCfi] = useState<string | null>(null);
+  const [ttsAutoAdvance, setTtsAutoAdvance] = useState(true);
+  const [advanceTrigger, setAdvanceTrigger] = useState(0);
 
+  const ttsAutoAdvanceRef = useRef(ttsAutoAdvance);
+  ttsAutoAdvanceRef.current = ttsAutoAdvance;
+  const pendingTtsNextPageRef = useRef(false);
   const progressTimerRef = useRef<number | null>(null);
   const latestProgressRef = useRef<{
     percentage: number;
@@ -160,10 +165,16 @@ export function ReaderPage() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookId, isAuthenticated, authLoading, searchParams, user?.preferences?.fontFamily]);
+  }, [bookId, isAuthenticated, authLoading, searchParams]);
 
   const tts = useTextToSpeech({
     language: session?.book.language || 'en',
+    onFinish: () => {
+      if (ttsAutoAdvanceRef.current) {
+        pendingTtsNextPageRef.current = true;
+        setAdvanceTrigger((c) => c + 1);
+      }
+    },
   });
 
   // Flush progress helper (queues to IndexedDB when offline)
@@ -404,8 +415,10 @@ export function ReaderPage() {
         ttsPlaying={tts.isPlaying}
         ttsPaused={tts.isPaused}
         ttsSpeed={tts.speed}
+        ttsAutoAdvance={ttsAutoAdvance}
         onTtsPlayPause={() => {
           if (!tts.isPlaying) {
+            pendingTtsNextPageRef.current = false;
             tts.speak(visibleText || session.book.description || session.book.title);
           } else if (tts.isPaused) {
             tts.resume();
@@ -413,8 +426,12 @@ export function ReaderPage() {
             tts.pause();
           }
         }}
-        onTtsStop={tts.stop}
+        onTtsStop={() => {
+          pendingTtsNextPageRef.current = false;
+          tts.stop();
+        }}
         onTtsSpeedChange={tts.changeSpeed}
+        onTtsToggleAutoAdvance={() => setTtsAutoAdvance((prev) => !prev)}
         isSavedOffline={offline.isSavedOffline}
         offlineDownloading={offline.downloading}
         onSaveOffline={
@@ -441,6 +458,7 @@ export function ReaderPage() {
             fontFamily={fontFamily}
             initialCfi={currentEpubCfi}
             jumpToCfi={jumpToCfi}
+            advanceTrigger={advanceTrigger}
             isPreview={session.isPreview}
             maxPreviewPages={session.maxPreviewPages}
             annotations={annotations}
@@ -449,7 +467,16 @@ export function ReaderPage() {
               setPercentage(pct);
               setLocationLabel(`${chapterTitle} • ${pct}%`);
               setVisibleText(text);
-              tts.stop();
+              if (pendingTtsNextPageRef.current) {
+                pendingTtsNextPageRef.current = false;
+                if (text.trim()) {
+                  tts.speak(text);
+                } else {
+                  tts.stop();
+                }
+              } else {
+                tts.stop();
+              }
               scheduleProgressSave({ percentage: pct, epubCfi: cfi });
             }}
             onGuestLimitReached={() => setGuestWallOpen(true)}
@@ -467,6 +494,7 @@ export function ReaderPage() {
             zoom={pdfZoom}
             initialPage={currentPdfPage}
             jumpToPage={jumpToPage}
+            advanceTrigger={advanceTrigger}
             isPreview={session.isPreview}
             maxPreviewPages={session.maxPreviewPages}
             onPageChange={({ pageNumber, totalPages, percentage: pct, pageText }) => {
@@ -474,7 +502,16 @@ export function ReaderPage() {
               setPercentage(pct);
               setLocationLabel(`Page ${pageNumber} of ${totalPages} • ${pct}%`);
               setVisibleText(pageText);
-              tts.stop();
+              if (pendingTtsNextPageRef.current) {
+                pendingTtsNextPageRef.current = false;
+                if (pageText.trim()) {
+                  tts.speak(pageText);
+                } else {
+                  tts.stop();
+                }
+              } else {
+                tts.stop();
+              }
               scheduleProgressSave({ percentage: pct, pdfPage: pageNumber });
             }}
             onGuestLimitReached={() => setGuestWallOpen(true)}
@@ -546,10 +583,25 @@ export function ReaderPage() {
         </div>
       </footer>
 
+      {/* Offline Error Toast */}
+      {offline.error && (
+        <div className="fixed bottom-14 right-4 z-40 max-w-sm rounded-xl border border-terracotta/30 bg-surface px-4 py-2.5 text-xs font-medium text-terracotta shadow-lg">
+          {offline.error}
+        </div>
+      )}
+
       {/* 2-Page Guest Preview Login Wall */}
       {guestWallOpen && !isAuthenticated && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md">
-          <div className="w-full max-w-md rounded-3xl border border-border bg-surface p-7 text-center text-ink shadow-2xl">
+          <div className="relative w-full max-w-md rounded-3xl border border-border bg-surface p-7 text-center text-ink shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setGuestWallOpen(false)}
+              aria-label="Close preview limit dialog"
+              className="absolute right-4 top-4 rounded-full p-1.5 text-umber transition hover:bg-subtle hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-terracotta/15 text-terracotta">
               <Lock className="h-6 w-6" />
             </div>
@@ -577,6 +629,13 @@ export function ReaderPage() {
                 <LogIn className="h-4 w-4" />
                 Sign In / Continue with Google
               </button>
+              <Link
+                to={`/books/${session.book.slug || session.book._id}`}
+                className="mt-1 inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-umber transition hover:text-ink"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Book Details
+              </Link>
             </div>
           </div>
         </div>
