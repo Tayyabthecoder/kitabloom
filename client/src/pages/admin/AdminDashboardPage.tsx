@@ -358,7 +358,11 @@ function AdminDashboardContent() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-umber">
-                        {book.sourceType === 'public_domain' ? 'Public Domain' : 'Curated URL'}
+                        {book.sourceType === 'public_domain'
+                          ? 'Public Domain'
+                          : book.sourceType === 'b2_upload'
+                            ? 'Backblaze B2'
+                            : 'Curated URL'}
                       </td>
                       <td className="px-4 py-3">
                         <button

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  CloudUpload,
   FileUp,
   ImagePlus,
   Loader2,
@@ -12,7 +13,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
 import { AdminGuard } from '@/components/admin/AdminGuard';
 import { BOOK_CATEGORIES, type BookCategory } from '@/constants/categories';
-import type { AgeGroup, ApiEnvelope, Book, BookFormat } from '@/types';
+import type { AgeGroup, ApiEnvelope, Book, BookFormat, BookSourceType } from '@/types';
 import { extractBookMetadata } from '@/utils/bookMetadataExtractor';
 
 interface DuplicateMatch {
@@ -22,6 +23,69 @@ interface DuplicateMatch {
   author: string;
   format: string;
   status: string;
+}
+
+interface PresignResponse {
+  uploadUrl: string;
+  objectKey: string;
+  publicUrl?: string;
+  requiredHeaders: Record<string, string>;
+}
+
+function inferBookMimeType(file: File): string {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.pdf') || file.type === 'application/pdf') return 'application/pdf';
+  if (lower.endsWith('.epub') || file.type === 'application/epub+zip') {
+    return 'application/epub+zip';
+  }
+  return file.type || 'application/octet-stream';
+}
+
+function inferCoverMimeType(file: File): string {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.png') || file.type === 'image/png') return 'image/png';
+  if (lower.endsWith('.webp') || file.type === 'image/webp') return 'image/webp';
+  return 'image/jpeg';
+}
+
+function uploadBlobWithProgress(
+  uploadUrl: string,
+  file: File,
+  headers: Record<string, string>,
+  onProgress: (pct: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl);
+    for (const [key, val] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, val);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100);
+        resolve();
+      } else {
+        reject(new Error(`Backblaze B2 rejected upload (HTTP ${xhr.status})`));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error(
+          'Upload to Backblaze B2 failed (check B2 bucket CORS rules for PUT from this origin).',
+        ),
+      );
+    };
+
+    xhr.send(file);
+  });
 }
 
 function AdminBookFormContent() {
@@ -43,14 +107,25 @@ function AdminBookFormContent() {
   const [fileUrl, setFileUrl] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
   const [bookFile, setBookFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [existingStorage, setExistingStorage] = useState<Book['storage']>({});
+  const [b2Configured, setB2Configured] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadStepLabel, setUploadStepLabel] = useState<string | null>(null);
 
   const [extracting, setExtracting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiClient
+      .get<ApiEnvelope<{ b2Configured: boolean }>>('/admin/storage/status')
+      .then((res) => setB2Configured(Boolean(res.data.data?.b2Configured)))
+      .catch(() => setB2Configured(false));
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -70,7 +145,7 @@ function AdminBookFormContent() {
         setStatus(b.status);
         setExistingStorage(b.storage || {});
         setFileUrl(b.storage?.fileUrl || b.externalSource?.externalFileUrl || '');
-        setCoverUrl(b.storage?.coverUrl || '');
+        setCoverUrl(b.storage?.coverKey ? '' : b.storage?.coverUrl || '');
         if (b.storage?.coverUrl) setCoverPreviewUrl(b.storage.coverUrl);
       })
       .catch((err) => setError(getApiErrorMessage(err, 'Failed to load book')));
@@ -114,6 +189,9 @@ function AdminBookFormContent() {
       if (meta.author && !author.trim()) setAuthor(meta.author);
       if (meta.description && !description.trim()) setDescription(meta.description);
       if (meta.pageCount) setPageCount(String(meta.pageCount));
+      if (meta.coverFile && !coverUrl.trim()) {
+        setCoverFile(meta.coverFile);
+      }
       if (meta.coverPreviewUrl && !coverUrl.trim()) {
         setCoverPreviewUrl(meta.coverPreviewUrl);
       }
@@ -131,15 +209,59 @@ function AdminBookFormContent() {
     if (file) void handleSelectedBookFile(file);
   };
 
+  const uploadToB2 = async (kind: 'book' | 'cover', file: File) => {
+    const contentType = kind === 'book' ? inferBookMimeType(file) : inferCoverMimeType(file);
+    const presignRes = await apiClient.post<ApiEnvelope<PresignResponse>>(
+      '/admin/storage/presign-upload',
+      {
+        kind,
+        fileName: file.name,
+        contentType,
+        fileSizeBytes: file.size,
+      },
+    );
+    const presign = presignRes.data.data;
+    await uploadBlobWithProgress(presign.uploadUrl, file, presign.requiredHeaders, (pct) => {
+      setUploadProgress(pct);
+    });
+    return presign;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    setUploadProgress(null);
+    setUploadStepLabel(null);
 
     try {
+      let fileKey = existingStorage?.fileKey;
+      let coverKey = existingStorage?.coverKey;
+      let resolvedCoverUrl = coverUrl.trim() || existingStorage?.coverUrl;
+
+      if (b2Configured && bookFile) {
+        setUploadStepLabel('Uploading book file to Backblaze B2...');
+        setUploadProgress(0);
+        const uploadedBook = await uploadToB2('book', bookFile);
+        fileKey = uploadedBook.objectKey;
+      }
+
+      if (b2Configured && coverFile && !coverUrl.trim()) {
+        setUploadStepLabel('Uploading cover image to Backblaze B2...');
+        setUploadProgress(0);
+        const uploadedCover = await uploadToB2('cover', coverFile);
+        coverKey = uploadedCover.objectKey;
+        if (uploadedCover.publicUrl) {
+          resolvedCoverUrl = uploadedCover.publicUrl;
+        }
+      }
+
+      setUploadStepLabel('Saving catalog metadata...');
       const nextStorage: NonNullable<Book['storage']> = {
+        ...(fileKey ? { fileKey } : {}),
+        ...(coverKey ? { coverKey } : {}),
         ...(fileUrl.trim() ? { fileUrl: fileUrl.trim() } : {}),
-        ...(coverUrl.trim() ? { coverUrl: coverUrl.trim() } : {}),
+        ...(resolvedCoverUrl && !coverKey ? { coverUrl: resolvedCoverUrl } : {}),
         ...(bookFile
           ? { fileSizeBytes: bookFile.size }
           : existingStorage?.fileSizeBytes
@@ -147,6 +269,7 @@ function AdminBookFormContent() {
             : {}),
       };
 
+      const sourceType: BookSourceType = fileKey ? 'b2_upload' : 'direct_url';
       const categories = selectedCategories;
       const tags = tagsInput
         .split(',')
@@ -166,7 +289,7 @@ function AdminBookFormContent() {
         ageGroup,
         pageCount: pageCount ? Number(pageCount) : undefined,
         status,
-        sourceType: 'direct_url' as const,
+        sourceType,
         storage: nextStorage,
       };
 
@@ -181,6 +304,8 @@ function AdminBookFormContent() {
       setError(getApiErrorMessage(err, 'Failed to save book'));
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
+      setUploadStepLabel(null);
     }
   };
 
@@ -200,13 +325,27 @@ function AdminBookFormContent() {
         Back to Admin Dashboard
       </Link>
 
-      <h1 className="font-display text-3xl font-semibold text-ink">
-        {isEditing ? 'Edit Book Metadata' : 'Add New Book'}
-      </h1>
-      <p className="mt-1 text-sm text-umber">
-        Optionally drop a local PDF or EPUB to auto-extract metadata, and provide hosted book &amp;
-        cover URLs.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-ink">
+            {isEditing ? 'Edit Book Metadata' : 'Add New Book'}
+          </h1>
+          <p className="mt-1 text-sm text-umber">
+            Drop a local PDF or EPUB to auto-extract metadata{b2Configured ? ' & upload directly to Backblaze B2' : ''}, or provide hosted URLs.
+          </p>
+        </div>
+
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            b2Configured
+              ? 'bg-forest/15 text-forest'
+              : 'border border-border bg-surface text-umber'
+          }`}
+        >
+          <CloudUpload className="h-3.5 w-3.5" />
+          {b2Configured ? 'Backblaze B2 Connected' : 'Direct URL Mode'}
+        </span>
+      </div>
 
       {duplicates.length > 0 && (
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber/40 bg-amber/10 p-4 text-sm">
@@ -276,13 +415,21 @@ function AdminBookFormContent() {
               </p>
               <p className="mt-1 inline-flex items-center gap-1 text-xs text-umber">
                 <Sparkles className="h-3.5 w-3.5 text-amber" />
-                Auto-fills title, author &amp; page count in browser
+                {b2Configured
+                  ? 'Auto-extracts metadata & uploads file + cover to Backblaze B2 on save'
+                  : 'Auto-fills title, author & page count in browser'}
               </p>
             </label>
 
+            {existingStorage?.fileKey && !bookFile && (
+              <p className="rounded-xl bg-forest/10 px-3 py-2 text-xs font-medium text-forest">
+                Stored on Backblaze B2: <code>{existingStorage.fileKey}</code>
+              </p>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-ink">
-                Book File URL (.pdf or .epub)
+                Book File URL (.pdf or .epub){b2Configured ? ' — optional when uploading file' : ''}
               </label>
               <input
                 type="url"
@@ -322,8 +469,44 @@ function AdminBookFormContent() {
               )}
             </div>
             <span className="mt-2 text-xs text-umber">Cover Preview</span>
+            {b2Configured && (
+              <label className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink hover:bg-subtle">
+                <ImagePlus className="h-3.5 w-3.5 text-terracotta" />
+                Upload Cover
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      setCoverFile(f);
+                      setCoverUrl('');
+                      setCoverPreviewUrl(URL.createObjectURL(f));
+                    }
+                  }}
+                />
+              </label>
+            )}
           </div>
         </div>
+
+        {uploadStepLabel && (
+          <div className="rounded-2xl border border-forest/30 bg-forest/10 p-4">
+            <div className="flex items-center justify-between text-xs font-semibold text-forest">
+              <span>{uploadStepLabel}</span>
+              {uploadProgress !== null && <span>{uploadProgress}%</span>}
+            </div>
+            {uploadProgress !== null && (
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper">
+                <div
+                  className="h-full bg-forest transition-all"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Metadata Fields */}
         <div className="grid gap-4 rounded-2xl border border-border bg-surface p-6 sm:grid-cols-2">

@@ -10,10 +10,13 @@ import {
   createBookSchema,
   deleteBook,
   getAdminStats,
+  getStorageStatus,
   importCommitSchema,
   importSearchQuerySchema,
   listReports,
   listReportsQuerySchema,
+  presignStorageUpload,
+  presignStorageUploadSchema,
   searchPublicDomain,
   updateBook,
   updateBookSchema,
@@ -28,6 +31,13 @@ const router = Router();
 router.use(requireAuth, requireAdmin);
 
 router.get('/stats', getAdminStats);
+
+router.get('/storage/status', getStorageStatus);
+router.post(
+  '/storage/presign-upload',
+  validateZod({ body: presignStorageUploadSchema }),
+  presignStorageUpload,
+);
 
 router.get('/books', validateZod({ query: adminListBooksQuerySchema }), adminListBooks);
 router.get(

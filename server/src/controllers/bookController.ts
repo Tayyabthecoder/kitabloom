@@ -3,6 +3,7 @@ import mongoose, { FilterQuery, SortOrder } from 'mongoose';
 import { z } from 'zod';
 import { BOOK_CATEGORIES, BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Book, IBook } from '../models/Book';
+import { resolveBookCoverInObject, resolveBookCoversInList } from '../services/b2Service';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -67,7 +68,9 @@ export async function listBooks(req: Request, res: Response, next: NextFunction)
       Book.countDocuments(filter),
     ]);
 
-    sendSuccess(res, books, undefined, 200, {
+    const resolvedBooks = await resolveBookCoversInList(books);
+
+    sendSuccess(res, resolvedBooks, undefined, 200, {
       page: query.page,
       limit: query.limit,
       total,
@@ -101,10 +104,16 @@ export async function getBookShelves(
         .lean(),
     ]);
 
+    const [resolvedTrending, resolvedKids, resolvedRecent] = await Promise.all([
+      resolveBookCoversInList(trending),
+      resolveBookCoversInList(kidsCorner),
+      resolveBookCoversInList(recentlyAdded),
+    ]);
+
     sendSuccess(res, {
-      trending,
-      kidsCorner,
-      recentlyAdded,
+      trending: resolvedTrending,
+      kidsCorner: resolvedKids,
+      recentlyAdded: resolvedRecent,
     });
   } catch (err) {
     next(err);
@@ -157,7 +166,8 @@ export async function getBookByIdOrSlug(
       throw new AppError(404, 'Book not found');
     }
 
-    sendSuccess(res, book);
+    const resolvedBook = await resolveBookCoverInObject(book);
+    sendSuccess(res, resolvedBook);
   } catch (err) {
     next(err);
   }

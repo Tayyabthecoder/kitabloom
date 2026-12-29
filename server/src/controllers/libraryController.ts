@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Book } from '../models/Book';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
+import { resolveBookCoverInObject } from '../services/b2Service';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -54,7 +55,20 @@ export async function getUserLibrary(
       .lean();
 
     const validEntries = entries.filter((entry) => Boolean(entry.bookId));
-    sendSuccess(res, validEntries);
+    const resolvedEntries = await Promise.all(
+      validEntries.map(async (entry) => {
+        if (entry.bookId && typeof entry.bookId === 'object' && 'storage' in entry.bookId) {
+          return {
+            ...entry,
+            bookId: await resolveBookCoverInObject(
+              entry.bookId as { storage?: { coverKey?: string; coverUrl?: string } },
+            ),
+          };
+        }
+        return entry;
+      }),
+    );
+    sendSuccess(res, resolvedEntries);
   } catch (err) {
     next(err);
   }
@@ -92,9 +106,21 @@ export async function upsertLibraryEntry(
         },
       },
       { upsert: true, new: true },
-    ).populate('bookId');
+    )
+      .populate('bookId')
+      .lean();
 
-    sendSuccess(res, entry, 'Library updated');
+    const resolvedEntry =
+      entry && entry.bookId && typeof entry.bookId === 'object' && 'storage' in entry.bookId
+        ? {
+            ...entry,
+            bookId: await resolveBookCoverInObject(
+              entry.bookId as { storage?: { coverKey?: string; coverUrl?: string } },
+            ),
+          }
+        : entry;
+
+    sendSuccess(res, resolvedEntry, 'Library updated');
   } catch (err) {
     next(err);
   }
