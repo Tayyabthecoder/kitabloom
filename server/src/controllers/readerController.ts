@@ -6,6 +6,11 @@ import type { ReadableStream as NodeReadableStream } from 'stream/web';
 import { Annotation } from '../models/Annotation';
 import { Book, IBook } from '../models/Book';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
+import {
+  createPresignedReadUrl,
+  isValidB2ObjectKey,
+  resolveBookCoverInObject,
+} from '../services/b2Service';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -31,7 +36,10 @@ function resolveRawBookUrl(book: IBook): string | null {
   return null;
 }
 
-function resolveBookStreamUrl(book: IBook): string | null {
+async function resolveBookStreamUrl(book: IBook): Promise<string | null> {
+  if (book.storage?.fileKey && isValidB2ObjectKey(book.storage.fileKey)) {
+    return createPresignedReadUrl(book.storage.fileKey, 3600);
+  }
   const rawUrl = resolveRawBookUrl(book);
   if (!rawUrl) return null;
   return `/api/v1/books/${book._id.toString()}/file.${book.format}`;
@@ -102,10 +110,13 @@ export async function getPreviewSession(
 ): Promise<void> {
   try {
     const book = await findPublishedBook(req.params.id);
-    const streamUrl = resolveBookStreamUrl(book);
+    const [streamUrl, resolvedBook] = await Promise.all([
+      resolveBookStreamUrl(book),
+      resolveBookCoverInObject(book.toObject()),
+    ]);
 
     sendSuccess(res, {
-      book: book.toObject(),
+      book: resolvedBook,
       streamUrl,
       hasStreamFile: Boolean(streamUrl),
       isPreview: true,
@@ -125,8 +136,9 @@ export async function getReadSession(
     const book = await findPublishedBook(req.params.id);
     const userId = req.user!.id;
 
-    const streamUrl = resolveBookStreamUrl(book);
-    const [libraryEntry, annotations] = await Promise.all([
+    const [streamUrl, resolvedBook, libraryEntry, annotations] = await Promise.all([
+      resolveBookStreamUrl(book),
+      resolveBookCoverInObject(book.toObject()),
       UserLibraryEntry.findOne({ userId, bookId: book._id }).lean(),
       Annotation.find({ userId, bookId: book._id }).sort({ createdAt: -1 }).lean(),
     ]);
@@ -134,7 +146,7 @@ export async function getReadSession(
     await Book.findByIdAndUpdate(book._id, { $inc: { 'stats.readsCount': 1 } });
 
     sendSuccess(res, {
-      book: book.toObject(),
+      book: resolvedBook,
       streamUrl,
       hasStreamFile: Boolean(streamUrl),
       isPreview: false,
@@ -153,6 +165,12 @@ export async function streamBookFile(
 ): Promise<void> {
   try {
     const book = await findPublishedBook(req.params.id);
+    if (book.storage?.fileKey && isValidB2ObjectKey(book.storage.fileKey)) {
+      const signedUrl = await createPresignedReadUrl(book.storage.fileKey, 3600);
+      res.redirect(302, signedUrl);
+      return;
+    }
+
     const rawUrl = resolveRawBookUrl(book);
     if (!rawUrl) {
       throw new AppError(404, 'No file URL configured for this book');

@@ -3,6 +3,7 @@ import { NextFunction, Request, Response } from 'express';
 import mongoose, { FilterQuery } from 'mongoose';
 import slugify from 'slugify';
 import { z } from 'zod';
+import { env } from '../config/env';
 import { BOOK_CATEGORY_SLUGS } from '../constants/categories';
 import { Annotation } from '../models/Annotation';
 import { Book, IBook } from '../models/Book';
@@ -10,6 +11,14 @@ import { BookReport } from '../models/BookReport';
 import { Review } from '../models/Review';
 import { User } from '../models/User';
 import { UserLibraryEntry } from '../models/UserLibraryEntry';
+import {
+  createPresignedUploadUrl,
+  deleteB2Object,
+  isB2Configured,
+  isValidB2ObjectKey,
+  resolveBookCoverInObject,
+  resolveBookCoversInList,
+} from '../services/b2Service';
 import { searchPublicDomainCatalog } from '../services/publicDomainService';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
@@ -40,7 +49,7 @@ export const createBookSchema = z.object({
   tags: z.array(z.string().trim().toLowerCase()).default([]),
   isKidsSafe: z.boolean().default(false),
   ageGroup: z.enum(['all', '3-5', '6-8', '9-12', 'teen', 'adult']).default('all'),
-  sourceType: z.enum(['direct_url', 'public_domain']).default('direct_url'),
+  sourceType: z.enum(['direct_url', 'public_domain', 'b2_upload']).default('direct_url'),
   externalSource: z
     .object({
       provider: z.enum(['gutendex', 'openlibrary']).nullable().default(null),
@@ -50,6 +59,16 @@ export const createBookSchema = z.object({
     .optional(),
   storage: z
     .object({
+      fileKey: z
+        .string()
+        .trim()
+        .refine((val) => isValidB2ObjectKey(val), 'Invalid B2 fileKey')
+        .optional(),
+      coverKey: z
+        .string()
+        .trim()
+        .refine((val) => isValidB2ObjectKey(val), 'Invalid B2 coverKey')
+        .optional(),
       fileUrl: z.string().url().optional(),
       coverUrl: z.string().url().optional(),
       fileSizeBytes: z.number().int().nonnegative().optional(),
@@ -60,6 +79,13 @@ export const createBookSchema = z.object({
 });
 
 export const updateBookSchema = createBookSchema.partial();
+
+export const presignStorageUploadSchema = z.object({
+  kind: z.enum(['book', 'cover']),
+  fileName: z.string().trim().min(1).max(200),
+  contentType: z.string().trim().min(3).max(120),
+  fileSizeBytes: z.number().int().positive(),
+});
 
 export const importSearchQuerySchema = z.object({
   q: z.string().trim().min(1).max(120),
@@ -107,6 +133,36 @@ async function generateUniqueSlug(title: string): Promise<string> {
   const existing = await Book.findOne({ slug: base }).select('_id').lean();
   if (!existing) return base;
   return `${base}-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+export async function getStorageStatus(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    sendSuccess(res, {
+      b2Configured: isB2Configured(),
+      bucketName: env.b2BucketName || null,
+      endpoint: env.b2Endpoint || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function presignStorageUpload(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const body = req.body as z.infer<typeof presignStorageUploadSchema>;
+    const result = await createPresignedUploadUrl(body);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function getAdminStats(
@@ -157,7 +213,9 @@ export async function adminListBooks(
       Book.countDocuments(filter),
     ]);
 
-    sendSuccess(res, books, undefined, 200, {
+    const resolvedBooks = await resolveBookCoversInList(books);
+
+    sendSuccess(res, resolvedBooks, undefined, 200, {
       page: query.page,
       limit: query.limit,
       total,
@@ -184,7 +242,8 @@ export async function adminGetBook(
       throw new AppError(404, 'Book not found');
     }
 
-    sendSuccess(res, book);
+    const resolvedBook = await resolveBookCoverInObject(book);
+    sendSuccess(res, resolvedBook);
   } catch (err) {
     next(err);
   }
@@ -281,10 +340,27 @@ export async function updateBook(req: Request, res: Response, next: NextFunction
     if (updates.tags !== undefined) book.tags = updates.tags;
     if (updates.isKidsSafe !== undefined) book.isKidsSafe = updates.isKidsSafe;
     if (updates.ageGroup !== undefined) book.ageGroup = updates.ageGroup;
+    if (updates.sourceType !== undefined) book.sourceType = updates.sourceType;
     if (updates.pageCount !== undefined) book.pageCount = updates.pageCount;
     if (updates.status !== undefined) book.status = updates.status;
 
+    const staleKeys: string[] = [];
     if (updates.storage) {
+      if (
+        updates.storage.fileKey !== undefined &&
+        book.storage?.fileKey &&
+        book.storage.fileKey !== updates.storage.fileKey
+      ) {
+        staleKeys.push(book.storage.fileKey);
+      }
+      if (
+        updates.storage.coverKey !== undefined &&
+        book.storage?.coverKey &&
+        book.storage.coverKey !== updates.storage.coverKey
+      ) {
+        staleKeys.push(book.storage.coverKey);
+      }
+
       book.storage = {
         ...book.storage,
         ...updates.storage,
@@ -292,7 +368,11 @@ export async function updateBook(req: Request, res: Response, next: NextFunction
     }
 
     await book.save();
-    sendSuccess(res, book, 'Book updated successfully');
+    if (staleKeys.length > 0) {
+      await Promise.all(staleKeys.map((key) => deleteB2Object(key)));
+    }
+    const resolvedBook = await resolveBookCoverInObject(book.toObject());
+    sendSuccess(res, resolvedBook, 'Book updated successfully');
   } catch (err) {
     next(err);
   }
@@ -310,12 +390,17 @@ export async function deleteBook(req: Request, res: Response, next: NextFunction
       throw new AppError(404, 'Book not found');
     }
 
+    const fileKey = book.storage?.fileKey;
+    const coverKey = book.storage?.coverKey;
+
     await Promise.all([
       book.deleteOne(),
       UserLibraryEntry.deleteMany({ bookId: book._id }),
       Annotation.deleteMany({ bookId: book._id }),
       Review.deleteMany({ bookId: book._id }),
       BookReport.deleteMany({ bookId: book._id }),
+      deleteB2Object(fileKey),
+      deleteB2Object(coverKey),
     ]);
 
     sendSuccess(res, null, 'Book and associated records deleted');

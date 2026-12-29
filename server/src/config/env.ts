@@ -40,4 +40,25 @@ export const env = {
       .map((origin) => origin.trim())
       .filter(Boolean);
   },
+  get b2KeyId(): string {
+    return (process.env.B2_KEY_ID || '').trim();
+  },
+  get b2ApplicationKey(): string {
+    return (process.env.B2_APPLICATION_KEY || '').trim();
+  },
+  get b2BucketName(): string {
+    return (process.env.B2_BUCKET_NAME || '').trim();
+  },
+  get b2Endpoint(): string {
+    return (process.env.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
+  },
+  get b2Region(): string {
+    const explicit = (process.env.B2_REGION || '').trim();
+    if (explicit) return explicit;
+    const match = this.b2Endpoint.match(/^https?:\/\/s3\.([^.]+)\.backblazeb2\.com/i);
+    return match ? match[1] : 'us-west-004';
+  },
+  get b2PublicBaseUrl(): string {
+    return (process.env.B2_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  },
 };

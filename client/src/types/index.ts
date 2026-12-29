@@ -24,7 +24,7 @@ export type BookLanguage = 'en';
 export type TextDirection = 'ltr';
 export type BookFormat = 'pdf' | 'epub';
 export type AgeGroup = 'all' | '3-5' | '6-8' | '9-12' | 'teen' | 'adult';
-export type BookSourceType = 'direct_url' | 'public_domain';
+export type BookSourceType = 'direct_url' | 'public_domain' | 'b2_upload';
 
 export interface Book {
   _id: string;
@@ -46,6 +46,8 @@ export interface Book {
     externalFileUrl?: string;
   };
   storage?: {
+    fileKey?: string;
+    coverKey?: string;
     fileUrl?: string;
     coverUrl?: string;
     fileSizeBytes?: number;
