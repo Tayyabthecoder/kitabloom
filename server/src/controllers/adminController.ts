@@ -16,6 +16,7 @@ import {
   deleteB2Object,
   isB2Configured,
   isValidB2ObjectKey,
+  PresignUploadInput,
   resolveBookCoverInObject,
   resolveBookCoversInList,
 } from '../services/b2Service';
@@ -157,7 +158,7 @@ export async function presignStorageUpload(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const body = req.body as z.infer<typeof presignStorageUploadSchema>;
+    const body = req.body as PresignUploadInput;
     const result = await createPresignedUploadUrl(body);
     sendSuccess(res, result);
   } catch (err) {
