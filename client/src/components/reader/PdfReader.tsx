@@ -15,6 +15,7 @@ interface PdfReaderProps {
   zoom: PdfZoomMode;
   initialPage?: number;
   jumpToPage?: number | null;
+  advanceTrigger?: number;
   isPreview: boolean;
   maxPreviewPages?: number;
   onPageChange: (payload: {
@@ -46,6 +47,7 @@ export function PdfReader({
   zoom,
   initialPage = 1,
   jumpToPage,
+  advanceTrigger = 0,
   isPreview,
   maxPreviewPages = 2,
   onPageChange,
@@ -209,6 +211,13 @@ export function PdfReader({
       navigateToPage(jumpToPage);
     }
   }, [jumpToPage, totalPages, navigateToPage]);
+
+  useEffect(() => {
+    if (advanceTrigger > 0 && currentPage < totalPages) {
+      navigateToPage(currentPage + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advanceTrigger]);
 
   // Keyboard navigation
   useEffect(() => {

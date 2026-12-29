@@ -59,9 +59,11 @@ function ShelfSection({
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4">
-        {books.slice(0, 4).map((book) => (
-          <BookCard key={book._id} book={book} kidsAccent={kidsAccent} />
+      <div className="flex gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 md:grid-cols-4 lg:grid-cols-4">
+        {books.slice(0, 8).map((book) => (
+          <div key={book._id} className="w-[46%] shrink-0 sm:w-auto">
+            <BookCard book={book} kidsAccent={kidsAccent} />
+          </div>
         ))}
       </div>
     </section>

@@ -25,17 +25,26 @@ function getPaletteIndex(title: string): number {
 
 export function BookCover({ book, className = '', size = 'md' }: BookCoverProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const coverUrl = book.storage?.coverUrl;
 
   if (coverUrl && !imgFailed) {
     return (
-      <img
-        src={coverUrl}
-        alt={book.title}
-        loading="lazy"
-        onError={() => setImgFailed(true)}
-        className={`aspect-[2/3] w-full rounded-xl object-cover shadow-sm ${className}`}
-      />
+      <div className={`relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-subtle shadow-sm ${className}`}>
+        {!imgLoaded && (
+          <div className="absolute inset-0 animate-pulse bg-subtle" />
+        )}
+        <img
+          src={coverUrl}
+          alt={book.title}
+          loading="lazy"
+          onLoad={() => setImgLoaded(true)}
+          onError={() => setImgFailed(true)}
+          className={`h-full w-full object-cover transition-opacity duration-300 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      </div>
     );
   }
 

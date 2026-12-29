@@ -1,4 +1,4 @@
-import { BookMarked, Compass, Home, Smile, User } from 'lucide-react';
+import { BookMarked, Compass, Download, Home, Smile, User } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useKidsMode } from '@/context/KidsModeContext';
@@ -39,9 +39,9 @@ export function MobileBottomNav() {
         </NavLink>
 
         {isAuthenticated ? (
-          <NavLink to="/library" className={itemClass}>
-            <User className="h-5 w-5" />
-            <span>Profile</span>
+          <NavLink to="/library?tab=offline" className={itemClass}>
+            <Download className="h-5 w-5" />
+            <span>Offline</span>
           </NavLink>
         ) : (
           <button

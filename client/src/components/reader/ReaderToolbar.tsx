@@ -44,9 +44,11 @@ interface ReaderToolbarProps {
   ttsPlaying: boolean;
   ttsPaused: boolean;
   ttsSpeed: TtsSpeed;
+  ttsAutoAdvance: boolean;
   onTtsPlayPause: () => void;
   onTtsStop: () => void;
   onTtsSpeedChange: (speed: TtsSpeed) => void;
+  onTtsToggleAutoAdvance: () => void;
   isSavedOffline?: boolean;
   offlineDownloading?: boolean;
   onSaveOffline?: () => void;
@@ -84,9 +86,11 @@ export function ReaderToolbar({
   ttsPlaying,
   ttsPaused,
   ttsSpeed,
+  ttsAutoAdvance,
   onTtsPlayPause,
   onTtsStop,
   onTtsSpeedChange,
+  onTtsToggleAutoAdvance,
   isSavedOffline = false,
   offlineDownloading = false,
   onSaveOffline,
@@ -161,6 +165,20 @@ export function ReaderToolbar({
                 <option value={1.25}>1.25x</option>
                 <option value={1.5}>1.5x</option>
               </select>
+
+              <button
+                type="button"
+                onClick={onTtsToggleAutoAdvance}
+                title="Automatically turn page when Read-Aloud finishes"
+                aria-pressed={ttsAutoAdvance}
+                className={`rounded-lg px-1.5 py-1 text-[10px] font-semibold transition ${
+                  ttsAutoAdvance
+                    ? 'bg-forest/15 text-forest'
+                    : 'text-umber hover:bg-subtle'
+                }`}
+              >
+                Auto-next
+              </button>
             </div>
           )}
 

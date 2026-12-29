@@ -11,6 +11,7 @@ interface EpubReaderProps {
   fontFamily: ReaderFontFamily;
   initialCfi?: string;
   jumpToCfi?: string | null;
+  advanceTrigger?: number;
   isPreview: boolean;
   maxPreviewPages?: number;
   annotations: BookAnnotation[];
@@ -51,6 +52,7 @@ export function EpubReader({
   fontFamily,
   initialCfi,
   jumpToCfi,
+  advanceTrigger = 0,
   isPreview,
   maxPreviewPages = 2,
   annotations,
@@ -64,6 +66,9 @@ export function EpubReader({
   const renditionRef = useRef<Rendition | null>(null);
   const visitedScreensRef = useRef<string[]>([]);
   const renderedHighlightIdsRef = useRef<Set<string>>(new Set());
+  const tocRef = useRef<NavItem[]>([]);
+  const onCenterTapRef = useRef(onCenterTap);
+  onCenterTapRef.current = onCenterTap;
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -138,6 +143,7 @@ export function EpubReader({
         if (cancelled) return;
         const nav = await instance.loaded.navigation;
         if (!cancelled && nav?.toc) {
+          tocRef.current = nav.toc;
           setToc(nav.toc);
         }
 
@@ -195,13 +201,21 @@ export function EpubReader({
         visibleText = '';
       }
 
-      const chapterMatch = toc.find((item) => location.start.href?.includes(item.href));
+      const chapterMatch = tocRef.current.find((item) => location.start.href?.includes(item.href));
       onLocationChange({
         cfi,
         percentage,
         chapterTitle: chapterMatch?.label?.trim() || 'Reading',
         visibleText,
       });
+    });
+
+    rendition.on('click', (event: MouseEvent, contents?: { window?: Window }) => {
+      const target = event?.target as HTMLElement | null;
+      if (target?.closest('a, button, input')) return;
+      const selected = contents?.window?.getSelection()?.toString().trim();
+      if (selected) return;
+      onCenterTapRef.current();
     });
 
     rendition.on('selected', (cfiRange: string, contents: { window: Window }) => {
@@ -279,6 +293,12 @@ export function EpubReader({
     void renditionRef.current?.prev();
   }, []);
 
+  useEffect(() => {
+    if (advanceTrigger > 0) {
+      goNext();
+    }
+  }, [advanceTrigger, goNext]);
+
   // Keyboard Arrow navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -330,14 +350,6 @@ export function EpubReader({
       {/* EPUB Viewport */}
       <div className="relative flex-1 overflow-hidden px-4 pb-14 pt-16 sm:px-14">
         <div ref={viewerRef} className="mx-auto h-full w-full max-w-4xl" />
-
-        {/* Subtle center tap zone for toggling auto-hide toolbar */}
-        <button
-          type="button"
-          onClick={onCenterTap}
-          aria-label="Toggle reader toolbar"
-          className="absolute inset-y-24 left-1/3 right-1/3 z-10 cursor-default bg-transparent focus:outline-none"
-        />
 
         {/* Previous / Next Edge Buttons */}
         <button

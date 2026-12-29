@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Download,
   Flag,
   Globe,
@@ -16,19 +17,31 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '@/api/client';
+import { BookCard } from '@/components/common/BookCard';
 import { BookCover } from '@/components/common/BookCover';
 import { ReportBookModal } from '@/components/common/ReportBookModal';
 import { ReviewsSection } from '@/components/common/ReviewsSection';
 import { getCategoryMeta } from '@/constants/categories';
 import { useAuth } from '@/context/AuthContext';
 import { useOfflineBook } from '@/hooks/useOfflineBook';
-import type { ApiEnvelope, Book } from '@/types';
+import type { ApiEnvelope, Book, UserLibraryEntry } from '@/types';
 
 const SHELF_OPTIONS = [
   { value: 'want_to_read', label: 'Want to Read' },
   { value: 'currently_reading', label: 'Currently Reading' },
   { value: 'favorites', label: 'Favorites' },
+  { value: 'completed', label: 'Completed' },
 ];
+
+function formatReadingTime(pageCount?: number, format?: 'pdf' | 'epub'): string | null {
+  if (!pageCount || pageCount <= 0) return null;
+  const minutes =
+    format === 'epub' && pageCount <= 35 ? pageCount * 15 : Math.round(pageCount * 1.5);
+  if (minutes < 60) return `~${minutes} min read`;
+  const hours = Math.floor(minutes / 60);
+  const rem = minutes % 60;
+  return rem >= 10 ? `~${hours}h ${rem}m read` : `~${hours}h read`;
+}
 
 export function BookDetailPage() {
   const { idOrSlug } = useParams<{ idOrSlug: string }>();
@@ -40,6 +53,8 @@ export function BookDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [shelfMenuOpen, setShelfMenuOpen] = useState(false);
   const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
+  const [readingProgressPct, setReadingProgressPct] = useState<number>(0);
+  const [relatedBooks, setRelatedBooks] = useState<Book[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
 
@@ -49,6 +64,10 @@ export function BookDetailPage() {
     if (!idOrSlug) return;
     let active = true;
     setLoading(true);
+    setSelectedShelf(null);
+    setReadingProgressPct(0);
+    setRelatedBooks([]);
+
     apiClient
       .get<ApiEnvelope<Book>>(`/books/${encodeURIComponent(idOrSlug)}`)
       .then((res) => {
@@ -68,6 +87,48 @@ export function BookDetailPage() {
       active = false;
     };
   }, [idOrSlug]);
+
+  useEffect(() => {
+    if (!book?._id) return;
+    let active = true;
+
+    const primaryCategory = book.categories?.[0];
+    if (primaryCategory) {
+      apiClient
+        .get<ApiEnvelope<Book[]>>('/books', {
+          params: { category: primaryCategory, limit: 5, sort: 'popular' },
+        })
+        .then((res) => {
+          if (!active) return;
+          const filtered = res.data.data.filter((item) => item._id !== book._id).slice(0, 4);
+          setRelatedBooks(filtered);
+        })
+        .catch(() => {
+          if (active) setRelatedBooks([]);
+        });
+    }
+
+    if (isAuthenticated) {
+      apiClient
+        .get<ApiEnvelope<UserLibraryEntry[]>>('/library')
+        .then((res) => {
+          if (!active) return;
+          const match = res.data.data.find((entry) => {
+            const entryBookId = typeof entry.bookId === 'string' ? entry.bookId : entry.bookId?._id;
+            return entryBookId === book._id;
+          });
+          if (match) {
+            setSelectedShelf(match.shelf);
+            setReadingProgressPct(match.progress?.percentage || 0);
+          }
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [book?._id, book?.categories, isAuthenticated]);
 
   if (loading) {
     return (
@@ -101,6 +162,7 @@ export function BookDetailPage() {
   }
 
   const isTtsReady = book.tags?.includes('tts-ready') || book.format === 'epub';
+  const readingTimeLabel = formatReadingTime(book.pageCount, book.format);
 
   const handleSelectShelf = async (shelfLabel: string, shelfValue: string) => {
     setShelfMenuOpen(false);
@@ -162,7 +224,11 @@ export function BookDetailPage() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
             >
               <BookOpen className="h-4 w-4" />
-              {isAuthenticated ? 'Start Reading' : 'Start Reading (2-Page Preview)'}
+              {isAuthenticated
+                ? readingProgressPct > 0
+                  ? `Continue Reading (${Math.round(readingProgressPct)}%)`
+                  : 'Start Reading'
+                : 'Start Reading (2-Page Preview)'}
             </button>
 
             <div className="relative">
@@ -276,6 +342,12 @@ export function BookDetailPage() {
               </span>
             </span>
             {book.pageCount && <span className="text-umber">{book.pageCount} pages</span>}
+            {readingTimeLabel && (
+              <span className="inline-flex items-center gap-1 text-umber">
+                <Clock className="h-3.5 w-3.5" />
+                {readingTimeLabel}
+              </span>
+            )}
             <span className="text-umber">{book.stats?.readsCount || 0} reads</span>
             <span className="text-umber">
               {book.sourceType === 'public_domain' ? 'Public Domain' : 'Curated Library'}
@@ -337,6 +409,32 @@ export function BookDetailPage() {
           />
         </div>
       </div>
+
+      {relatedBooks.length > 0 && (
+        <section className="mt-14 border-t border-border pt-10">
+          <div className="mb-5 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-ink">
+                More in {getCategoryMeta(book.categories[0]).label}
+              </h2>
+              <p className="mt-1 text-sm text-umber">
+                Similar English reads you might enjoy next
+              </p>
+            </div>
+            <Link
+              to={`/browse?category=${encodeURIComponent(book.categories[0])}`}
+              className="text-xs font-semibold text-terracotta hover:underline"
+            >
+              Explore category →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {relatedBooks.map((item) => (
+              <BookCard key={item._id} book={item} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <ReportBookModal
         open={reportOpen}

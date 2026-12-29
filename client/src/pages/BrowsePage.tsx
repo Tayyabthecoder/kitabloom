@@ -13,7 +13,30 @@ import { BookCard } from '@/components/common/BookCard';
 import { BookListRow } from '@/components/common/BookListRow';
 import { BOOK_CATEGORIES, getCategoryMeta } from '@/constants/categories';
 import { useKidsMode } from '@/context/KidsModeContext';
-import type { ApiEnvelope, Book, BookFormat, BookSourceType, PaginationMeta } from '@/types';
+import type {
+  AgeGroup,
+  ApiEnvelope,
+  Book,
+  BookFormat,
+  BookSourceType,
+  PaginationMeta,
+} from '@/types';
+
+const AGE_GROUP_OPTIONS: Array<{ label: string; value: '' | AgeGroup }> = [
+  { label: 'All Ages', value: '' },
+  { label: 'Ages 3–5', value: '3-5' },
+  { label: 'Ages 6–8', value: '6-8' },
+  { label: 'Ages 9–12', value: '9-12' },
+  { label: 'Teen', value: 'teen' },
+  { label: 'Adult', value: 'adult' },
+];
+
+const RATING_OPTIONS = [
+  { label: 'Any', value: '' },
+  { label: '3+ ★', value: '3' },
+  { label: '4+ ★', value: '4' },
+  { label: '4.5+ ★', value: '4.5' },
+];
 
 const CATEGORY_OPTIONS = [
   { label: 'All Categories', value: '' },
@@ -37,6 +60,8 @@ export function BrowsePage() {
   const category = searchParams.get('category') || '';
   const format = (searchParams.get('format') as BookFormat | '') || '';
   const sourceType = (searchParams.get('sourceType') as BookSourceType | '') || '';
+  const ageGroup = (searchParams.get('ageGroup') as AgeGroup | '') || '';
+  const minRating = searchParams.get('minRating') || '';
   const isKidsSafeParam = searchParams.get('isKidsSafe') === 'true' || isKidsMode;
   const sort = (searchParams.get('sort') as 'newest' | 'popular' | 'top_rated') || 'newest';
   const page = Number(searchParams.get('page')) || 1;
@@ -94,6 +119,8 @@ export function BrowsePage() {
     if (category) params.category = category;
     if (format) params.format = format;
     if (sourceType) params.sourceType = sourceType;
+    if (ageGroup) params.ageGroup = ageGroup;
+    if (minRating) params.minRating = Number(minRating);
     if (isKidsSafeParam) params.isKidsSafe = true;
 
     apiClient
@@ -115,7 +142,7 @@ export function BrowsePage() {
     return () => {
       active = false;
     };
-  }, [q, category, format, sourceType, isKidsSafeParam, sort, page]);
+  }, [q, category, format, sourceType, ageGroup, minRating, isKidsSafeParam, sort, page]);
 
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string }> = [];
@@ -127,14 +154,21 @@ export function BrowsePage() {
     if (sourceType) {
       chips.push({
         key: 'sourceType',
-        label: sourceType === 'public_domain' ? 'Public Domain' : 'Curated Library',
+        label:
+          sourceType === 'public_domain'
+            ? 'Public Domain'
+            : sourceType === 'b2_upload'
+              ? 'Hosted Library'
+              : 'Curated Library',
       });
     }
+    if (ageGroup) chips.push({ key: 'ageGroup', label: `Age: ${ageGroup}` });
+    if (minRating) chips.push({ key: 'minRating', label: `Rating: ${minRating}+ ★` });
     if (isKidsSafeParam && !isKidsMode) {
       chips.push({ key: 'isKidsSafe', label: 'Kids Safe Only' });
     }
     return chips;
-  }, [q, category, format, sourceType, isKidsSafeParam, isKidsMode]);
+  }, [q, category, format, sourceType, ageGroup, minRating, isKidsSafeParam, isKidsMode]);
 
   const filterSidebarContent = (
     <div className="space-y-6">
@@ -204,6 +238,7 @@ export function BrowsePage() {
         <div className="mt-2 space-y-1.5">
           {[
             { label: 'All Sources', value: '' },
+            { label: 'Hosted Library', value: 'b2_upload' },
             { label: 'Curated Library', value: 'direct_url' },
             { label: 'Public Domain', value: 'public_domain' },
           ].map((opt) => (
@@ -215,6 +250,47 @@ export function BrowsePage() {
                 sourceType === opt.value
                   ? 'bg-terracotta/15 text-terracotta'
                   : 'text-ink hover:bg-subtle'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="filter-age"
+          className="block text-xs font-semibold uppercase tracking-wider text-umber"
+        >
+          Age Group
+        </label>
+        <select
+          id="filter-age"
+          value={ageGroup}
+          onChange={(e) => updateParam('ageGroup', e.target.value || null)}
+          className="mt-2 w-full rounded-xl border border-border bg-paper px-3 py-2 text-sm text-ink focus:border-terracotta focus:outline-none"
+        >
+          {AGE_GROUP_OPTIONS.map((opt) => (
+            <option key={opt.label} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-umber">Minimum Rating</p>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          {RATING_OPTIONS.map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => updateParam('minRating', opt.value || null)}
+              className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${
+                minRating === opt.value
+                  ? 'border-terracotta bg-terracotta text-white'
+                  : 'border-border bg-paper text-ink hover:bg-subtle'
               }`}
             >
               {opt.label}
@@ -266,6 +342,11 @@ export function BrowsePage() {
           >
             <SlidersHorizontal className="h-4 w-4" />
             Filters
+            {activeChips.length > 0 && (
+              <span className="rounded-full bg-terracotta px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {activeChips.length}
+              </span>
+            )}
           </button>
 
           {/* Sort Dropdown */}
