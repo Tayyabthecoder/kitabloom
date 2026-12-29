@@ -50,7 +50,9 @@ export const env = {
     return (process.env.B2_BUCKET_NAME || '').trim();
   },
   get b2Endpoint(): string {
-    return (process.env.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
+    const raw = (process.env.B2_ENDPOINT || '').trim().replace(/\/+$/, '');
+    if (!raw) return '';
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   },
   get b2Region(): string {
     const explicit = (process.env.B2_REGION || '').trim();

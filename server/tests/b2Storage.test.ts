@@ -209,4 +209,24 @@ describe('Backblaze B2 Storage Integration', () => {
     expect(deleteSpy).toHaveBeenCalledWith('books/2026/secret-garden.epub');
     expect(deleteSpy).toHaveBeenCalledWith('covers/2026/secret-garden.webp');
   });
+
+  it('normalizes B2_ENDPOINT without https:// protocol and derives region automatically', async () => {
+    process.env.B2_ENDPOINT = 's3.eu-central-003.backblazeb2.com';
+    delete process.env.B2_REGION;
+
+    const res = await request(app)
+      .post('/api/v1/admin/storage/presign-upload')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        kind: 'book',
+        fileName: 'Sample Manual.pdf',
+        contentType: 'application/pdf',
+        fileSizeBytes: 512000,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.uploadUrl).toContain(
+      'https://s3.eu-central-003.backblazeb2.com/kitabloom-test-bucket/',
+    );
+  });
 });

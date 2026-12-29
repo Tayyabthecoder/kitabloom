@@ -64,12 +64,10 @@ export function errorHandler(
     });
   }
 
+  console.error('[errorHandler]', err);
+
   const message =
     !env.isProduction && err instanceof Error ? err.message : 'Internal server error';
-
-  if (!env.isProduction && err instanceof Error) {
-    console.error('[errorHandler]', err);
-  }
 
   return res.status(500).json({
     success: false,
